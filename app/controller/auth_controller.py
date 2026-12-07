@@ -11,7 +11,6 @@ class AuthController:
     async def google_login(request: Request, response: Response):
         state = uuid.uuid4().hex
         
-        # If Google Client ID is configured, redirect to Google OAuth
         if config.google_client_id and config.google_client_id.strip():
             auth_url = auth_service.get_google_auth_url(state)
             redirect = response.redirect(auth_url)
@@ -42,7 +41,14 @@ class AuthController:
         if not token:
             return response.redirect("/login?error=session_error")
 
-        target_url = "/teacher" if user.get("role") == "teacher" else "/student"
+        role = user.get("role", "student")
+        if role == "admin":
+            target_url = "/admin"
+        elif role == "teacher":
+            target_url = "/teacher"
+        else:
+            target_url = "/student"
+
         redirect = response.redirect(target_url)
         redirect.set_cookie(
             auth_service.SESSION_COOKIE_NAME,
@@ -65,7 +71,11 @@ class AuthController:
         user = auth_service.get_user_from_request(request)
         if not user:
             return response.json({"authenticated": False, "user": None}, status=401)
-        return response.json({"authenticated": True, "user": user})
+        return response.json({
+            "authenticated": True, 
+            "user": user,
+            "inactivity_timeout": config.inactivity_timeout
+        })
 
 
 auth_controller = AuthController()

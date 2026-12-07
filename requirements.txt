@@ -10,3 +10,4 @@ httpx[http2]
 cryptography
 jinja2
 python-multipart
+openpyxl

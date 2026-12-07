@@ -17,25 +17,19 @@ class Config:
         self.db_password = os.getenv("DB_PASSWORD", "")
         self.db_name = os.getenv("DB_NAME", "botrender")
 
-        # Google OAuth configuration
         self.google_client_id = os.getenv("GOOGLE_CLIENT_ID", "")
         self.google_client_secret = os.getenv("GOOGLE_CLIENT_SECRET", "")
         self.google_redirect_uri = os.getenv("GOOGLE_REDIRECT_URI", "http://localhost:8000/auth/google/callback")
 
-        # Teacher email configuration
-        teacher_emails_raw = os.getenv("TEACHER_EMAILS") or os.getenv("TEACHER_EMAIL") or ""
-        self.teacher_emails = [e.strip().lower() for e in teacher_emails_raw.split(",") if e.strip()]
+        self.admin_email = (os.getenv("ADMIN_EMAIL") or "").strip().lower()
 
-    @property
-    def teacher_emails_list(self) -> list:
-        raw = os.getenv("TEACHER_EMAILS") or os.getenv("TEACHER_EMAIL") or ""
-        return [e.strip().lower() for e in raw.split(",") if e.strip()]
+        self.inactivity_timeout = int(os.getenv("INACTIVITY_TIMEOUT_SECONDS", "900"))
+        self.inactivity_timeout_seconds = self.inactivity_timeout
 
-    def is_teacher_email(self, email: str) -> bool:
-        if not email:
+    def is_admin_email(self, email: str) -> bool:
+        if not email or not self.admin_email:
             return False
-        clean_email = email.strip().lower()
-        return clean_email in self.teacher_emails_list or clean_email in self.teacher_emails
+        return email.strip().lower() == self.admin_email
 
 
 config = Config()

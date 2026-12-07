@@ -34,6 +34,12 @@ class Request:
         except Exception:
             return {}
 
+    async def body(self) -> bytes:
+        try:
+            return await self.raw.body()
+        except Exception:
+            return b""
+
     async def form(self) -> Any:
         try:
             form_data = await self.raw.form()

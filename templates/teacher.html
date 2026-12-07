@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="uz">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Teacher Dashboard - Testlancer</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/app.css">
     <link rel="stylesheet" href="/static/teacher.css">
 </head>
 <body>
@@ -15,25 +16,33 @@
         <header class="navbar">
             <div class="nav-container">
                 <div class="nav-brand">
-                    <svg width="32" height="32" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <rect width="40" height="40" rx="10" fill="#4F46E5"/>
-                        <path d="M12 20.5L17.5 26L28 15" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
+                    <div class="brand-icon-wrapper">
+                        <svg width="28" height="28" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="40" height="40" rx="12" fill="url(#brand-grad)"/>
+                            <path d="M12 20.5L17.5 26L28 15" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+                            <defs>
+                                <linearGradient id="brand-grad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                                    <stop stop-color="#6366F1"/>
+                                    <stop offset="1" stop-color="#4F46E5"/>
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                    </div>
                     <span class="brand-name">Testlancer</span>
-                    <span class="badge teacher-badge">Teacher Portal</span>
+                    <span class="badge teacher-badge">O'qituvchi Kabineti</span>
                 </div>
                 
                 <div class="nav-actions">
                     <div class="user-profile">
                         <img id="user-avatar" src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80" alt="Avatar" class="avatar-img">
                         <div class="user-info">
-                            <span id="user-name" class="user-fullname">Prof. Sarah Jenkins</span>
-                            <span class="user-role">Teacher</span>
+                            <span id="user-name" class="user-fullname">O'qituvchi</span>
+                            <span class="user-role">O'qituvchi</span>
                         </div>
                     </div>
                     <button id="logout-btn" class="btn btn-outline btn-sm">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                        <span>Sign Out</span>
+                        <span>Chiqish</span>
                     </button>
                 </div>
             </div>
@@ -43,13 +52,13 @@
         <main class="main-content">
             <div class="content-header">
                 <div>
-                    <h1 class="page-title">My Created Tests</h1>
-                    <p class="page-subtitle">Manage, edit, review or create tests for your students</p>
+                    <h1 class="page-title">Yaratilgan Testlar</h1>
+                    <p class="page-subtitle">Talabalar uchun testlar yarating, boshqaring va ularning natijalarini ko'ring</p>
                 </div>
                 <div class="header-actions">
                     <a href="/create-test" class="btn btn-primary">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                        <span>Create New Test</span>
+                        <span>Yangi Test Yaratish</span>
                     </a>
                 </div>
             </div>
@@ -62,7 +71,7 @@
                     </div>
                     <div class="stat-details">
                         <span class="stat-value" id="stat-total-tests">0</span>
-                        <span class="stat-label">Total Tests Created</span>
+                        <span class="stat-label">Jami Testlar</span>
                     </div>
                 </div>
 
@@ -72,7 +81,7 @@
                     </div>
                     <div class="stat-details">
                         <span class="stat-value" id="stat-total-submissions">0</span>
-                        <span class="stat-label">Total Submissions</span>
+                        <span class="stat-label">Topshirilgan Javoblar</span>
                     </div>
                 </div>
 
@@ -82,7 +91,7 @@
                     </div>
                     <div class="stat-details">
                         <span class="stat-value" id="stat-active-tests">0</span>
-                        <span class="stat-label">Active Tests</span>
+                        <span class="stat-label">Faol Testlar</span>
                     </div>
                 </div>
             </div>
@@ -91,14 +100,14 @@
             <div class="filter-bar">
                 <div class="search-box">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                    <input type="text" id="search-input" placeholder="Search tests by title, subject or description...">
+                    <input type="text" id="search-input" placeholder="Test nomi yoki fani bo'yicha qidirish...">
                 </div>
                 <div class="filter-actions">
                     <select id="status-filter" class="custom-select">
-                        <option value="all">All Statuses</option>
-                        <option value="Active">Active</option>
-                        <option value="Draft">Draft</option>
-                        <option value="Closed">Closed</option>
+                        <option value="all">Barcha Holatlar</option>
+                        <option value="Active">Faol</option>
+                        <option value="Draft">Qoralama</option>
+                        <option value="Closed">Yopilgan</option>
                     </select>
                 </div>
             </div>
@@ -113,9 +122,9 @@
                 <div class="empty-icon">
                     <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
                 </div>
-                <h3>No Tests Found</h3>
-                <p>You haven't created any tests yet or none match your search criteria.</p>
-                <a href="/create-test" class="btn btn-primary" style="margin-top: 16px;">Create Your First Test</a>
+                <h3>Testlar Topilmadi</h3>
+                <p>Hozircha testlar yaratilmagan yoki qidiruv natijalariga mos test topilmadi.</p>
+                <a href="/create-test" class="btn btn-primary" style="margin-top: 16px;">Birinchi Testni Yaratish</a>
             </div>
         </main>
     </div>
@@ -126,11 +135,11 @@
             <div class="modal-icon-danger">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
             </div>
-            <h3 class="modal-title">Delete Test</h3>
-            <p class="modal-description">Are you sure you want to delete <strong id="delete-test-title"></strong>? This action cannot be undone.</p>
+            <h3 class="modal-title">Testni O'chirish</h3>
+            <p class="modal-description">Haqiqatan ham <strong id="delete-test-title"></strong> nomli testni o'chirmoqchimisiz? Bu amalni ortga qaytarib bo'lmaydi.</p>
             <div class="modal-actions">
-                <button id="cancel-delete-btn" class="btn btn-outline">Cancel</button>
-                <button id="confirm-delete-btn" class="btn btn-danger">Delete</button>
+                <button id="cancel-delete-btn" class="btn btn-outline">Bekor qilish</button>
+                <button id="confirm-delete-btn" class="btn btn-danger">O'chirish</button>
             </div>
         </div>
     </div>
@@ -140,8 +149,8 @@
         <div class="modal-dialog modal-lg">
             <div class="modal-header-row">
                 <div>
-                    <h3 class="modal-title" id="submissions-test-title">Student Submissions</h3>
-                    <p class="modal-subtitle">Results and performance for this test</p>
+                    <h3 class="modal-title" id="submissions-test-title">Talabalar Natijalari</h3>
+                    <p class="modal-subtitle">Ushbu test bo'yicha topshirilgan natijalar ro'yxati</p>
                 </div>
                 <button id="close-submissions-btn" class="btn-icon">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -151,12 +160,12 @@
                 <table class="submissions-table">
                     <thead>
                         <tr>
-                            <th>Student</th>
-                            <th>Score</th>
-                            <th>Percentage</th>
-                            <th>Status</th>
-                            <th>Time Spent</th>
-                            <th>Date</th>
+                            <th>Talaba</th>
+                            <th>Ball</th>
+                            <th>Foiz</th>
+                            <th>Holat</th>
+                            <th>Sarflangan Vaqt</th>
+                            <th>Sana</th>
                         </tr>
                     </thead>
                     <tbody id="submissions-table-body">
@@ -164,12 +173,13 @@
                     </tbody>
                 </table>
                 <div id="no-submissions-msg" class="empty-table-msg" style="display: none;">
-                    No submissions recorded for this test yet.
+                    Ushbu test bo'yicha hali hech qanday javob topshirilmagan.
                 </div>
             </div>
         </div>
     </div>
 
+    <script src="/static/app.js"></script>
     <script src="/static/teacher.js"></script>
 </body>
 </html>

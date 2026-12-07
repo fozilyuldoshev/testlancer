@@ -31,6 +31,18 @@ class Response:
     def redirect(url: str, status_code: int = 302) -> RedirectResponse:
         return RedirectResponse(url=url, status_code=status_code)
 
+    @staticmethod
+    def file(content: bytes, filename: str, media_type: str = "application/octet-stream", status: int = 200) -> StarletteResponse:
+        headers = {
+            "Content-Disposition": f'attachment; filename="{filename}"'
+        }
+        return StarletteResponse(
+            content=content,
+            media_type=media_type,
+            headers=headers,
+            status_code=status
+        )
+
     def html(self, name: str, context: Optional[dict] = None, status: int = 200) -> HTMLResponse:
         if not self.env:
             return HTMLResponse("Jinja2 error", status_code=500)

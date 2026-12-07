@@ -340,6 +340,185 @@ document.addEventListener('DOMContentLoaded', () => {
             .replace(/>/g, '&gt;');
     }
 
+    // --- IMPORT QUESTIONS MODAL LOGIC ---
+    const openImportModalBtn = document.getElementById('open-import-modal-btn');
+    const importModal = document.getElementById('import-questions-modal');
+    const closeImportModalBtn = document.getElementById('close-import-modal-btn');
+    const cancelImportBtn = document.getElementById('cancel-import-btn');
+    const confirmImportBtn = document.getElementById('confirm-import-btn');
+    const fileDropzone = document.getElementById('file-dropzone');
+    const questionsFileInput = document.getElementById('questions-file-input');
+    const selectedFileBadge = document.getElementById('selected-file-badge');
+    const selectedFileName = document.getElementById('selected-file-name');
+    const removeFileBtn = document.getElementById('remove-file-btn');
+    const sampleTemplatesBtn = document.getElementById('sample-templates-btn');
+    const templatesDropdown = sampleTemplatesBtn ? sampleTemplatesBtn.closest('.dropdown') : null;
+
+    let selectedFile = null;
+
+    // Dropdown toggle
+    if (sampleTemplatesBtn && templatesDropdown) {
+        sampleTemplatesBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            templatesDropdown.classList.toggle('open');
+        });
+
+        document.addEventListener('click', () => {
+            templatesDropdown.classList.remove('open');
+        });
+    }
+
+    // Open/Close Modal
+    if (openImportModalBtn) {
+        openImportModalBtn.addEventListener('click', () => {
+            if (importModal) {
+                resetImportModal();
+                importModal.style.display = 'flex';
+            }
+        });
+    }
+
+    function resetImportModal() {
+        selectedFile = null;
+        if (questionsFileInput) questionsFileInput.value = '';
+        if (selectedFileBadge) selectedFileBadge.style.display = 'none';
+        if (confirmImportBtn) confirmImportBtn.disabled = true;
+    }
+
+    if (closeImportModalBtn) {
+        closeImportModalBtn.addEventListener('click', () => {
+            if (importModal) importModal.style.display = 'none';
+        });
+    }
+
+    if (cancelImportBtn) {
+        cancelImportBtn.addEventListener('click', () => {
+            if (importModal) importModal.style.display = 'none';
+        });
+    }
+
+    // Dropzone interaction
+    if (fileDropzone) {
+        fileDropzone.addEventListener('click', (e) => {
+            if (e.target !== removeFileBtn && !removeFileBtn?.contains(e.target)) {
+                questionsFileInput?.click();
+            }
+        });
+
+        fileDropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            fileDropzone.classList.add('dragover');
+        });
+
+        fileDropzone.addEventListener('dragleave', () => {
+            fileDropzone.classList.remove('dragover');
+        });
+
+        fileDropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            fileDropzone.classList.remove('dragover');
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                handleFileSelect(e.dataTransfer.files[0]);
+            }
+        });
+    }
+
+    if (questionsFileInput) {
+        questionsFileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files.length > 0) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+    }
+
+    function handleFileSelect(file) {
+        selectedFile = file;
+        if (selectedFileName) selectedFileName.textContent = file.name;
+        if (selectedFileBadge) selectedFileBadge.style.display = 'inline-flex';
+        if (confirmImportBtn) confirmImportBtn.disabled = false;
+    }
+
+    if (removeFileBtn) {
+        removeFileBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            resetImportModal();
+        });
+    }
+
+    // Guide tabs switching
+    document.querySelectorAll('.guide-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.guide-tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.guide-tab-pane').forEach(p => p.style.display = 'none');
+
+            btn.classList.add('active');
+            const tabId = btn.dataset.tab;
+            const pane = document.getElementById(`pane-${tabId}`);
+            if (pane) pane.style.display = 'block';
+        });
+    });
+
+    // Confirm Import
+    if (confirmImportBtn) {
+        confirmImportBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            confirmImportBtn.disabled = true;
+            confirmImportBtn.innerHTML = `
+                <svg class="animate-spin" width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#cbd5e1" stroke-width="4"></circle><path d="M4 12a8 8 0 018-8v8H4z" fill="#ffffff"></path></svg>
+                <span>Yuklanmoqda...</span>
+            `;
+
+            try {
+                const formData = new FormData();
+                formData.append('file', selectedFile);
+
+                const res = await fetch('/api/teacher/import-questions', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await res.json();
+                if (!res.ok) {
+                    window.showToast?.(data.error || 'Savollarni import qilishda xatolik yuz berdi', 'error');
+                } else {
+                    const importedQuestions = data.questions || [];
+                    if (importedQuestions.length === 0) {
+                        window.showToast?.('Fayldan savollar topilmadi', 'warning');
+                        return;
+                    }
+
+                    const importMode = document.querySelector('input[name="import-mode"]:checked')?.value || 'append';
+
+                    if (importMode === 'replace') {
+                        questions = importedQuestions;
+                    } else {
+                        // If current questions only contains empty starter questions, replace them
+                        const isStarterEmpty = questions.length <= 2 && questions.every(q => !q.text.trim() && q.options.every(o => !o.text.trim()));
+                        if (isStarterEmpty) {
+                            questions = importedQuestions;
+                        } else {
+                            questions = questions.concat(importedQuestions);
+                        }
+                    }
+
+                    renderQuestions();
+                    if (importModal) importModal.style.display = 'none';
+                    window.showToast?.(data.message || `${importedQuestions.length} ta savol muvaffaqiyatli yuklandi!`, 'success');
+                }
+            } catch (err) {
+                console.error('Import error:', err);
+                window.showToast?.('Faylni yuklashda tizim xatoligi yuz berdi', 'error');
+            } finally {
+                confirmImportBtn.disabled = false;
+                confirmImportBtn.innerHTML = `
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                    <span>Savollarni Yuklash</span>
+                `;
+            }
+        });
+    }
+
     // Init
     loadTestForEdit();
 });

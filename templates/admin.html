@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Testlancer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/app.css">
+    <link rel="stylesheet" href="/static/admin.css">
+</head>
+<body>
+    <div class="app-layout">
+        <!-- Top Navbar -->
+        <header class="navbar">
+            <div class="nav-container">
+                <div class="nav-brand">
+                    <div class="brand-icon-wrapper">
+                        <svg width="28" height="28" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="40" height="40" rx="12" fill="url(#brand-grad)"/>
+                            <path d="M12 20.5L17.5 26L28 15" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+                            <defs>
+                                <linearGradient id="brand-grad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                                    <stop stop-color="#6366F1"/>
+                                    <stop offset="1" stop-color="#4F46E5"/>
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                    </div>
+                    <span class="brand-name">Testlancer</span>
+                    <span class="badge admin-badge">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        Admin Portal
+                    </span>
+                </div>
+                
+                <div class="nav-actions">
+                    <div class="user-profile">
+                        <img id="user-avatar" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80" alt="Admin Avatar" class="avatar-img">
+                        <div class="user-info">
+                            <span id="user-name" class="user-fullname">Bosh Administrator</span>
+                            <span class="user-role" id="user-role-badge">Tizim Administratori</span>
+                        </div>
+                    </div>
+                    <button id="logout-btn" class="btn btn-outline btn-sm btn-logout" title="Tizimdan chiqish">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                        <span>Chiqish</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Content -->
+        <main class="main-content">
+            <div class="content-header">
+                <div>
+                    <h1 class="page-title">Administrator Boshqaruv Paneli</h1>
+                    <p class="page-subtitle">O'qituvchilarni biriktirish, ularni boshqarish va platforma statistikasini kuzatish</p>
+                </div>
+                <div class="header-actions">
+                    <button type="button" id="open-add-teacher-btn" class="btn btn-primary">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        <span>Yangi O'qituvchi Qo'shish</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Stats Bar -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon bg-indigo">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    </div>
+                    <div class="stat-details">
+                        <span class="stat-value" id="stat-total-teachers">0</span>
+                        <span class="stat-label">O'qituvchilar</span>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon bg-green">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    </div>
+                    <div class="stat-details">
+                        <span class="stat-value" id="stat-total-students">0</span>
+                        <span class="stat-label">Talabalar</span>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon bg-purple">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                    </div>
+                    <div class="stat-details">
+                        <span class="stat-value" id="stat-total-tests">0</span>
+                        <span class="stat-label">Jami Testlar</span>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon bg-amber">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                    </div>
+                    <div class="stat-details">
+                        <span class="stat-value" id="stat-total-submissions">0</span>
+                        <span class="stat-label">Topshirilgan Javoblar</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Teachers Section Card -->
+            <div class="card table-card">
+                <div class="card-header-row">
+                    <div>
+                        <h2 class="card-title">Biriktirilgan O'qituvchilar</h2>
+                        <p class="card-subtitle">Bu ro'yxatdagi foydalanuvchilar Google orqali login qilganlarida ularga avtomatik tarzda O'qituvchi huquqi beriladi</p>
+                    </div>
+                    <div class="card-header-actions">
+                        <div class="search-box">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                            <input type="text" id="teacher-search-input" placeholder="Email yoki ism bo'yicha qidirish...">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>O'qituvchi</th>
+                                <th>Email Manzili</th>
+                                <th>Holati</th>
+                                <th>Yaratgan Testlari</th>
+                                <th>Qo'shilgan Sana</th>
+                                <th class="text-right">Amallar</th>
+                            </tr>
+                        </thead>
+                        <tbody id="teachers-table-body">
+                            <!-- Populated dynamically via JS -->
+                        </tbody>
+                    </table>
+                    
+                    <div id="teachers-empty-state" class="empty-table-state" style="display: none;">
+                        <div class="empty-icon">
+                            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+                        </div>
+                        <h3>O'qituvchilar mavjud emas</h3>
+                        <p>Hozircha hech qanday o'qituvchi qo'shilmagan. Yuqoridagi tugma orqali yangi o'qituvchi emailini kiriting.</p>
+                        <button type="button" class="btn btn-primary btn-sm" id="empty-add-teacher-btn" style="margin-top: 12px;">+ O'qituvchi Qo'shish</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Add Teacher Modal -->
+    <div id="add-teacher-modal" class="modal-backdrop" style="display: none;">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title">Yangi O'qituvchi Qo'shish</h3>
+                    <p class="modal-subtitle">O'qituvchining Google email manzilini kiriting</p>
+                </div>
+                <button type="button" class="btn-close" id="close-add-modal-btn">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <form id="add-teacher-form">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="teacher-email">Google Email Manzili <span class="required">*</span></label>
+                        <input type="email" id="teacher-email" class="form-control" placeholder="masalan, teacher@example.com" required autocomplete="off">
+                        <small class="form-hint">O'qituvchi Google orqali tizimga kirganida ushbu email mos tushsa, avtomatik o'qituvchi kabinetiga o'tadi.</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="teacher-name">Ism-Familiyasi (ixtiyoriy)</label>
+                        <input type="text" id="teacher-name" class="form-control" placeholder="masalan, Alisher Qodirov">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" id="cancel-add-btn">Bekor qilish</button>
+                    <button type="submit" class="btn btn-primary" id="save-teacher-btn">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span>O'qituvchini Qo'shish</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Delete / Demote Confirmation Modal -->
+    <div id="delete-teacher-modal" class="modal-backdrop" style="display: none;">
+        <div class="modal-dialog">
+            <div class="modal-icon-danger">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            </div>
+            <h3 class="modal-title">O'qituvchini Olib Tashlash</h3>
+            <p class="modal-description">Haqiqatan ham <strong id="delete-teacher-display-name"></strong> nomli o'qituvchi huquqini bekor qilmoqchimisiz? Uning roli talabaga o'zgaradi.</p>
+            <div class="modal-actions">
+                <button type="button" id="cancel-delete-teacher-btn" class="btn btn-outline">Bekor qilish</button>
+                <button type="button" id="confirm-delete-teacher-btn" class="btn btn-danger">O'chirish</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+    <script src="/static/admin.js"></script>
+</body>
+</html>

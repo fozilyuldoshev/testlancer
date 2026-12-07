@@ -11,10 +11,8 @@ class Secret:
         try:
             key = config.secret_key
             if not key:
-                # Deterministic or fallback key for development if not provided
                 key = Fernet.generate_key().decode()
             elif len(key) != 44 or not key.endswith("="):
-                # Ensure 32-byte urlsafe base64 key
                 digest = hashlib.sha256(key.encode()).digest()
                 key = base64.urlsafe_b64encode(digest).decode()
             self.fernet = Fernet(key.encode() if isinstance(key, str) else key)

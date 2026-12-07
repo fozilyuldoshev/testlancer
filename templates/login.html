@@ -6,7 +6,8 @@
     <title>Login - Testlancer</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/app.css">
     <link rel="stylesheet" href="/static/login.css">
 </head>
 <body>
@@ -14,13 +15,19 @@
         <div class="login-card">
             <div class="brand-section">
                 <div class="brand-logo">
-                    <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <rect width="40" height="40" rx="10" fill="#4F46E5"/>
-                        <path d="M12 20.5L17.5 26L28 15" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                    <svg width="36" height="36" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="40" height="40" rx="12" fill="url(#brand-login-grad)"/>
+                        <path d="M12 20.5L17.5 26L28 15" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <defs>
+                            <linearGradient id="brand-login-grad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#6366F1"/>
+                                <stop offset="1" stop-color="#4F46E5"/>
+                            </linearGradient>
+                        </defs>
                     </svg>
                 </div>
                 <h1 class="brand-title">Testlancer</h1>
-                <p class="brand-subtitle">Smart & Simple Online Testing Platform</p>
+                <p class="brand-subtitle">Smart & Modern Online Assessment Platform</p>
             </div>
 
             <div id="login-alert" class="login-alert" style="display: none;"></div>
@@ -35,10 +42,6 @@
                     </svg>
                     <span>Continue with Google</span>
                 </a>
-            </div>
-
-            <div class="footer-note">
-                <p>By signing in, you agree to our <a href="#">Terms of Service</a> & <a href="#">Privacy Policy</a>.</p>
             </div>
         </div>
     </div>
