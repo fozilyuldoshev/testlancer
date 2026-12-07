@@ -11,7 +11,6 @@ body {
     min-height: 100vh;
 }
 
-/* Navbar */
 .navbar {
     background-color: #ffffff;
     border-bottom: 1px solid #e2e8f0;
@@ -53,7 +52,6 @@ body {
     color: #6366f1;
 }
 
-/* Main Content */
 .main-content {
     max-width: 1000px;
     margin: 0 auto;
@@ -87,7 +85,6 @@ body {
     gap: 12px;
 }
 
-/* Buttons */
 .btn {
     display: inline-flex;
     align-items: center;
@@ -163,7 +160,6 @@ body {
     color: #ef4444;
 }
 
-/* Card */
 .card {
     background-color: #ffffff;
     border-radius: 16px;
@@ -182,7 +178,6 @@ body {
     border-bottom: 1px solid #f1f5f9;
 }
 
-/* Form Grid */
 .form-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -240,7 +235,6 @@ textarea.form-control {
     font-family: inherit;
 }
 
-/* Questions Section */
 .questions-section {
     margin-bottom: 32px;
 }
@@ -351,7 +345,6 @@ textarea.form-control {
     border-top: 1px solid #e2e8f0;
 }
 
-/* Section Header Buttons & Dropdowns */
 .section-header-buttons {
     display: flex;
     align-items: center;
@@ -401,7 +394,6 @@ textarea.form-control {
     color: #0f172a;
 }
 
-/* Modals */
 .modal-backdrop {
     position: fixed;
     top: 0;
@@ -489,7 +481,6 @@ textarea.form-control {
     gap: 12px;
 }
 
-/* File Dropzone */
 .file-dropzone {
     border: 2px dashed #cbd5e1;
     border-radius: 14px;
@@ -552,7 +543,6 @@ textarea.form-control {
     line-height: 1;
 }
 
-/* Import Mode Selection */
 .import-mode-selection {
     display: flex;
     gap: 20px;
@@ -576,7 +566,6 @@ textarea.form-control {
     accent-color: #4f46e5;
 }
 
-/* Format Guide Card */
 .format-guide-card {
     background: #ffffff;
     border: 1px solid #e2e8f0;

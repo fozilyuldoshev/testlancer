@@ -1,41 +1,40 @@
 document.addEventListener('DOMContentLoaded', () => {
-    // DOM Elements
     const testsContainer = document.getElementById('tests-list-container');
     const emptyState = document.getElementById('empty-state');
     const searchInput = document.getElementById('search-input');
     const statusFilter = document.getElementById('status-filter');
-    const statTotalTests = document.getElementById('stat-total-tests');
-    const statTotalSubmissions = document.getElementById('stat-total-submissions');
-    const statActiveTests = document.getElementById('stat-active-tests');
+    const testsPagination = document.getElementById('tests-pagination');
     const logoutBtn = document.getElementById('logout-btn');
     const userAvatar = document.getElementById('user-avatar');
     const userName = document.getElementById('user-name');
 
-    // Delete modal elements
     const deleteModal = document.getElementById('delete-modal');
     const deleteTestTitle = document.getElementById('delete-test-title');
     const cancelDeleteBtn = document.getElementById('cancel-delete-btn');
     const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
 
-    // Submissions modal elements
     const submissionsModal = document.getElementById('submissions-modal');
     const submissionsTestTitle = document.getElementById('submissions-test-title');
     const submissionsTableBody = document.getElementById('submissions-table-body');
     const noSubmissionsMsg = document.getElementById('no-submissions-msg');
     const closeSubmissionsBtn = document.getElementById('close-submissions-btn');
+    const submissionsPagination = document.getElementById('submissions-pagination');
 
     let testsData = [];
     let testToDeleteId = null;
+    let testsPage = 1;
+    const testsPageSize = 9;
+    const submissionsPageSize = 10;
+    let activeSubmissionsTestId = null;
 
-    // Load User info
     async function loadUser() {
         try {
             const resp = await fetch('/api/me');
             if (resp.ok) {
                 const data = await resp.json();
                 if (data.user) {
-                    if (userName) userName.textContent = data.user.name;
-                    if (userAvatar && data.user.avatar) userAvatar.src = data.user.avatar;
+                    if (userName) userName.textContent = data.user.name || 'Teacher';
+                    window.renderUserAvatar(userAvatar, data.user);
                 }
             }
         } catch (e) {
@@ -43,23 +42,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Load Stats
-    async function loadStats() {
-        try {
-            const resp = await fetch('/api/teacher/stats');
-            if (resp.ok) {
-                const data = await resp.json();
-                const stats = data.stats || {};
-                if (statTotalTests) statTotalTests.textContent = stats.total_tests || 0;
-                if (statTotalSubmissions) statTotalSubmissions.textContent = stats.total_submissions || 0;
-                if (statActiveTests) statActiveTests.textContent = stats.active_tests || 0;
-            }
-        } catch (e) {
-            console.error('Error loading stats:', e);
-        }
-    }
 
-    // Load Tests
     async function loadTests() {
         try {
             const resp = await fetch('/api/teacher/tests');
@@ -73,7 +56,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Render Tests List
     function renderTests() {
         const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
         const selectedStatus = statusFilter ? statusFilter.value : 'all';
@@ -91,19 +73,26 @@ document.addEventListener('DOMContentLoaded', () => {
         if (filtered.length === 0) {
             if (testsContainer) testsContainer.innerHTML = '';
             if (emptyState) emptyState.style.display = 'block';
+            window.renderPagination(testsPagination, 1, 0, () => {});
             return;
         }
 
         if (emptyState) emptyState.style.display = 'none';
+        const totalPages = Math.ceil(filtered.length / testsPageSize);
+        testsPage = Math.min(testsPage, totalPages);
+        const visibleTests = filtered.slice((testsPage - 1) * testsPageSize, testsPage * testsPageSize);
         if (testsContainer) {
-            testsContainer.innerHTML = filtered.map(test => createTestCardHTML(test)).join('');
+            testsContainer.innerHTML = visibleTests.map(test => createTestCardHTML(test)).join('');
             attachCardEventListeners();
         }
+        window.renderPagination(testsPagination, testsPage, totalPages, page => {
+            testsPage = page;
+            renderTests();
+        });
     }
 
     function createTestCardHTML(test) {
         const statusClass = test.status === 'Active' ? 'badge-success' : (test.status === 'Draft' ? 'badge-warning' : 'badge-neutral');
-        const avgScore = test.avg_score || 0;
 
         return `
             <div class="test-card" data-id="${test.id}">
@@ -126,10 +115,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     <div class="meta-item">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
                         <span>${test.submissions_count || 0} taken</span>
-                    </div>
-                    <div class="meta-item">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                        <span>Avg: ${avgScore}%</span>
                     </div>
                 </div>
 
@@ -169,54 +154,63 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function openSubmissionsModal(testId, testTitle) {
+        activeSubmissionsTestId = testId;
         if (submissionsTestTitle) submissionsTestTitle.textContent = `Submissions for "${testTitle}"`;
-        if (submissionsTableBody) submissionsTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">Loading submissions...</td></tr>';
         if (noSubmissionsMsg) noSubmissionsMsg.style.display = 'none';
         if (submissionsModal) submissionsModal.style.display = 'flex';
+        await loadSubmissionsPage(1);
+    }
 
+    async function loadSubmissionsPage(page) {
+        if (!activeSubmissionsTestId) return;
+        if (submissionsTableBody) submissionsTableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px;">Loading submissions...</td></tr>';
+        if (noSubmissionsMsg) noSubmissionsMsg.style.display = 'none';
         try {
-            const resp = await fetch(`/api/teacher/tests/${testId}/submissions`);
-            if (resp.ok) {
-                const data = await resp.json();
-                const list = data.submissions || [];
-                if (list.length === 0) {
-                    if (submissionsTableBody) submissionsTableBody.innerHTML = '';
-                    if (noSubmissionsMsg) noSubmissionsMsg.style.display = 'block';
-                } else {
-                    if (noSubmissionsMsg) noSubmissionsMsg.style.display = 'none';
-                    if (submissionsTableBody) {
-                        submissionsTableBody.innerHTML = list.map(sub => `
-                            <tr>
-                                <td>
-                                    <div class="table-student-info">
-                                        <img src="${sub.student_avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + sub.student_email}" class="table-avatar" alt="Avatar">
-                                        <div>
-                                            <div class="table-name">${escapeHtml(sub.student_name || 'Student')}</div>
-                                            <div class="table-email">${escapeHtml(sub.student_email || '')}</div>
-                                        </div>
+            const params = new URLSearchParams({ page: String(page), page_size: String(submissionsPageSize) });
+            const resp = await fetch(`/api/teacher/tests/${activeSubmissionsTestId}/submissions?${params}`);
+            if (!resp.ok) throw new Error('Failed to load submissions.');
+            const data = await resp.json();
+            const list = data.submissions || [];
+            if (list.length === 0) {
+                if (submissionsTableBody) submissionsTableBody.innerHTML = '';
+                if (noSubmissionsMsg) noSubmissionsMsg.style.display = 'block';
+                window.renderPagination(submissionsPagination, 1, 0, () => {});
+            } else {
+                if (noSubmissionsMsg) noSubmissionsMsg.style.display = 'none';
+                if (submissionsTableBody) {
+                    submissionsTableBody.innerHTML = list.map(sub => `
+                        <tr>
+                            <td>
+                                <div class="table-student-info">
+                                    <div class="table-avatar avatar-initials" aria-hidden="true"></div>
+                                    <div>
+                                        <div class="table-name">${escapeHtml(sub.student_name || 'Student')}</div>
+                                        <div class="table-email">${escapeHtml(sub.student_email || '')}</div>
                                     </div>
-                                </td>
-                                <td><strong>${sub.score}</strong> / ${sub.total_points}</td>
-                                <td>${sub.percentage}%</td>
-                                <td>
-                                    <span class="badge ${sub.passed ? 'badge-success' : 'badge-danger'}">
-                                        ${sub.passed ? 'Passed' : 'Failed'}
-                                    </span>
-                                </td>
-                                <td>${sub.time_spent_str || sub.time_spent + 's'}</td>
-                                <td>${escapeHtml(sub.created_at_str || '')}</td>
-                            </tr>
-                        `).join('');
-                    }
+                                </div>
+                            </td>
+                            <td><strong>${sub.correct_count || 0} / ${sub.total_questions || 0}</strong> correct</td>
+                            <td>${sub.percentage}%</td>
+                            <td>${sub.time_spent_str || sub.time_spent + 's'}</td>
+                            <td>${escapeHtml(sub.created_at_str || '')}</td>
+                        </tr>
+                    `).join('');
+                    submissionsTableBody.querySelectorAll('.table-avatar').forEach((avatar, index) => {
+                        window.renderUserAvatar(avatar, {
+                            name: list[index].student_name,
+                            email: list[index].student_email,
+                        });
+                    });
                 }
+                const totalPages = Math.ceil((data.total_count || 0) / submissionsPageSize);
+                window.renderPagination(submissionsPagination, page, totalPages, loadSubmissionsPage);
             }
         } catch (e) {
             console.error('Error fetching submissions:', e);
-            if (submissionsTableBody) submissionsTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:red;">Failed to load submissions.</td></tr>';
+            if (submissionsTableBody) submissionsTableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:red;">Failed to load submissions.</td></tr>';
         }
     }
 
-    // Modal Close Events
     if (closeSubmissionsBtn) {
         closeSubmissionsBtn.addEventListener('click', () => {
             if (submissionsModal) submissionsModal.style.display = 'none';
@@ -245,7 +239,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Confirm Delete Test
     if (confirmDeleteBtn) {
         confirmDeleteBtn.addEventListener('click', async () => {
             if (!testToDeleteId) return;
@@ -261,7 +254,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (resp.ok) {
                     if (deleteModal) deleteModal.style.display = 'none';
                     await loadTests();
-                    await loadStats();
                 } else {
                     const data = await resp.json();
                     alert(data.error || 'Failed to delete test');
@@ -277,11 +269,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Filters
-    if (searchInput) searchInput.addEventListener('input', renderTests);
-    if (statusFilter) statusFilter.addEventListener('change', renderTests);
+    if (searchInput) searchInput.addEventListener('input', () => { testsPage = 1; renderTests(); });
+    if (statusFilter) statusFilter.addEventListener('change', () => { testsPage = 1; renderTests(); });
 
-    // Logout
     if (logoutBtn) {
         logoutBtn.addEventListener('click', () => {
             window.location.href = '/logout';
@@ -298,8 +288,6 @@ document.addEventListener('DOMContentLoaded', () => {
             .replace(/'/g, '&#039;');
     }
 
-    // Initial Load
     loadUser();
-    loadStats();
     loadTests();
 });

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="uz">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,7 +12,6 @@
 </head>
 <body>
     <div class="app-layout">
-        <!-- Top Navbar -->
         <header class="navbar">
             <div class="nav-container">
                 <div class="nav-brand">
@@ -29,135 +28,129 @@
                         </svg>
                     </div>
                     <span class="brand-name">Testlancer</span>
-                    <span class="badge teacher-badge">Test Konstruktori</span>
+                    <span class="badge teacher-badge">Test editor</span>
                 </div>
                 
                 <div class="nav-actions">
                     <a href="/teacher" class="btn btn-outline btn-sm">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-                        <span>Kabinetga qaytish</span>
+                        <span>Back to dashboard</span>
                     </a>
                 </div>
             </div>
         </header>
 
-        <!-- Main Form Container -->
         <main class="main-content">
             <form id="test-form">
                 <div class="content-header">
                     <div>
-                        <h1 class="page-title" id="form-heading">Yangi Test Yaratish</h1>
-                        <p class="page-subtitle">Test parametrlari, vaqt chegarasi va savollarini shakllantiring</p>
+                        <h1 class="page-title" id="form-heading">Create a test</h1>
+                        <p class="page-subtitle">Set up the test details, time limit, and questions.</p>
                     </div>
                     <div class="header-actions">
-                        <a href="/teacher" class="btn btn-outline">Bekor qilish</a>
+                        <a href="/teacher" class="btn btn-outline">Cancel</a>
                         <button type="submit" class="btn btn-primary" id="save-btn">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                            <span>Testni Saqlash</span>
+                            <span>Save test</span>
                         </button>
                     </div>
                 </div>
 
-                <!-- Test Details Card -->
                 <div class="card form-card">
-                    <h2 class="card-title">Test Ma'lumotlari</h2>
+                    <h2 class="card-title">Test details</h2>
                     <div class="form-grid">
                         <div class="form-group span-2">
-                            <label for="test-title">Test Nomi <span class="required">*</span></label>
-                            <input type="text" id="test-title" class="form-control" placeholder="masalan, Python Dasturlash Asoslari" required>
+                            <label for="test-title">Test title <span class="required">*</span></label>
+                            <input type="text" id="test-title" class="form-control" placeholder="e.g. Introduction to Python" required>
                         </div>
 
                         <div class="form-group">
-                            <label for="test-subject">Fan / Yo'nalish <span class="required">*</span></label>
-                            <input type="text" id="test-subject" class="form-control" placeholder="masalan, Dasturlash" required>
+                            <label for="test-subject">Subject <span class="required">*</span></label>
+                            <input type="text" id="test-subject" class="form-control" placeholder="e.g. Computer science" required>
                         </div>
 
                         <div class="form-group">
-                            <label for="test-duration">Vaqt (daqiqalarda) <span class="required">*</span></label>
+                            <label for="test-duration">Time limit (minutes) <span class="required">*</span></label>
                             <input type="number" id="test-duration" class="form-control" min="1" max="300" value="30" required>
                         </div>
 
                         <div class="form-group">
-                            <label for="test-status">Holati</label>
+                            <label for="test-status">Status</label>
                             <select id="test-status" class="form-control">
-                                <option value="Active">Faol (Talabalarga ko'rinadi)</option>
-                                <option value="Draft">Qoralama (Faqat sizga ko'rinadi)</option>
-                                <option value="Closed">Yopilgan</option>
+                                <option value="Active">Active (visible to students)</option>
+                                <option value="Draft">Draft (visible only to you)</option>
+                                <option value="Closed">Closed</option>
                             </select>
                         </div>
 
                         <div class="form-group span-2">
-                            <label for="test-description">Tavsif va Yo'riqnoma</label>
-                            <textarea id="test-description" class="form-control" rows="3" placeholder="Test haqida qisqacha ma'lumot va ko'rsatmalar..."></textarea>
+                            <label for="test-description">Description and instructions</label>
+                            <textarea id="test-description" class="form-control" rows="3" placeholder="Add a short description or instructions for students..."></textarea>
                         </div>
                     </div>
                 </div>
 
-                <!-- Questions Builder Section -->
                 <div class="questions-section">
                     <div class="section-header">
                         <div>
-                            <h2 class="section-title">Savollar (<span id="question-count">0</span>)</h2>
-                            <p class="section-subtitle">Savollarni qo'lda qo'shing yoki fayl (Excel, CSV, JSON) orqali yuklang</p>
+                            <h2 class="section-title">Questions (<span id="question-count">0</span>)</h2>
+                            <p class="section-subtitle">Add questions manually or import them from an Excel, CSV, or JSON file.</p>
                         </div>
                         <div class="section-header-buttons">
-                            <!-- Template Downloads Dropdown / Buttons -->
                             <div class="dropdown">
                                 <button type="button" class="btn btn-outline" id="sample-templates-btn">
                                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                                    <span>Namunalar</span>
+                                    <span>Templates</span>
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
                                 </button>
                                 <div class="dropdown-menu" id="templates-dropdown-menu">
                                     <a href="/api/sample-template?format=xlsx" class="dropdown-item" download>
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-                                        <span>Excel (.xlsx) Namuna</span>
+                                        <span>Excel template (.xlsx)</span>
                                     </a>
                                     <a href="/api/sample-template?format=csv" class="dropdown-item" download>
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                                        <span>CSV (.csv) Namuna</span>
+                                        <span>CSV template (.csv)</span>
                                     </a>
                                     <a href="/api/sample-template?format=json" class="dropdown-item" download>
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                                        <span>JSON (.json) Namuna</span>
+                                        <span>JSON template (.json)</span>
                                     </a>
                                 </div>
                             </div>
 
                             <button type="button" id="open-import-modal-btn" class="btn btn-secondary">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                                <span>Fayldan Import</span>
+                                <span>Import questions</span>
                             </button>
                             <button type="button" id="add-question-btn" class="btn btn-primary">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                                <span>Savol Qo'shish</span>
+                                <span>Add question</span>
                             </button>
                         </div>
                     </div>
 
                     <div id="questions-container" class="questions-list">
-                        <!-- Questions dynamically added here -->
                     </div>
                 </div>
 
                 <div class="form-bottom-actions">
-                    <a href="/teacher" class="btn btn-outline">Bekor qilish</a>
+                    <a href="/teacher" class="btn btn-outline">Cancel</a>
                     <button type="submit" class="btn btn-primary btn-lg">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                        <span>Testni Saqlash & Chop Etish</span>
+                        <span>Save and publish</span>
                     </button>
                 </div>
             </form>
         </main>
     </div>
 
-    <!-- Import Questions Modal -->
     <div id="import-questions-modal" class="modal-backdrop" style="display: none;">
         <div class="modal-dialog modal-lg">
             <div class="modal-header">
                 <div>
-                    <h3 class="modal-title">Fayldan Savollarni Yuklash</h3>
-                    <p class="modal-subtitle">Excel (.xlsx), CSV yoki JSON fayllar orqali test savollarini avtomatik import qiling</p>
+                    <h3 class="modal-title">Import questions</h3>
+                    <p class="modal-subtitle">Import test questions from an Excel (.xlsx), CSV, or JSON file.</p>
                 </div>
                 <button type="button" class="btn-close" id="close-import-modal-btn">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -165,16 +158,15 @@
             </div>
 
             <div class="modal-body">
-                <!-- Dropzone Area -->
                 <div class="file-dropzone" id="file-dropzone">
                     <input type="file" id="questions-file-input" accept=".xlsx,.xls,.csv,.json" style="display: none;">
                     <div class="dropzone-icon">
                         <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                     </div>
                     <div class="dropzone-text">
-                        <strong>Faylni bu yerga torting</strong> yoki <span>fayl tanlang</span>
+                        <strong>Drag and drop your file here</strong> or <span>browse files</span>
                     </div>
-                    <div class="dropzone-hint">Excel (.xlsx), CSV (.csv) yoki JSON (.json) formatlar qo'llab-quvvatlanadi</div>
+                    <div class="dropzone-hint">Supported formats: Excel (.xlsx), CSV (.csv), and JSON (.json).</div>
                     <div id="selected-file-badge" class="selected-file-badge" style="display: none;">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
                         <span id="selected-file-name">filename.xlsx</span>
@@ -182,24 +174,22 @@
                     </div>
                 </div>
 
-                <!-- Mode Choice: Append or Replace -->
                 <div class="import-mode-selection">
                     <label class="radio-label">
                         <input type="radio" name="import-mode" value="append" checked>
-                        <span>Mavjud savollarga qo'shish (Append)</span>
+                        <span>Add to existing questions</span>
                     </label>
                     <label class="radio-label">
                         <input type="radio" name="import-mode" value="replace">
-                        <span>Mavjud savollarni almashtirish (Replace all)</span>
+                        <span>Replace all existing questions</span>
                     </label>
                 </div>
 
-                <!-- Format Examples Guide -->
                 <div class="format-guide-card">
                     <div class="guide-header">
                         <div class="guide-title">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                            <span>Fayl tayyorlash bo'yicha namunalar va yo'riqnoma:</span>
+                            <span>File format guide and examples</span>
                         </div>
                         <div class="guide-tabs">
                             <button type="button" class="guide-tab-btn active" data-tab="excel">Excel (.xlsx)</button>
@@ -208,14 +198,13 @@
                         </div>
                     </div>
 
-                    <!-- Excel Tab Content -->
                     <div class="guide-tab-pane active" id="pane-excel">
-                        <p class="guide-info-text">Excel faylda ustunlar quyidagi tartibda bo'lishi kerak (1-qator sarlavha):</p>
+                        <p class="guide-info-text">Arrange Excel columns in this order. The first row must contain the headers.</p>
                         <div class="example-table-wrapper">
                             <table class="example-table">
                                 <thead>
                                     <tr>
-                                        <th>Question (Savol)</th>
+                                        <th>Question</th>
                                         <th>Option A</th>
                                         <th>Option B</th>
                                         <th>Option C</th>
@@ -226,20 +215,20 @@
                                 </thead>
                                 <tbody>
                                     <tr>
-                                        <td>O'zbekiston poytaxti qaysi shahar?</td>
-                                        <td>Toshkent</td>
-                                        <td>Samarqand</td>
-                                        <td>Buxoro</td>
-                                        <td>Xiva</td>
+                                        <td>Which language powers modern web front-end development?</td>
+                                        <td>JavaScript</td>
+                                        <td>Python</td>
+                                        <td>C++</td>
+                                        <td>Java</td>
                                         <td>A</td>
                                         <td>1</td>
                                     </tr>
                                     <tr>
-                                        <td>Python-da funksiya qaysi so'z bilan ochiladi?</td>
-                                        <td>def</td>
-                                        <td>func</td>
-                                        <td>function</td>
-                                        <td>fn</td>
+                                        <td>What does HTTP stand for?</td>
+                                        <td>HyperText Transfer Protocol</td>
+                                        <td>High Transmission Text Process</td>
+                                        <td>Hyperlink Traffic Test Program</td>
+                                        <td>Host Token Tracking Protocol</td>
                                         <td>A</td>
                                         <td>2</td>
                                     </tr>
@@ -249,44 +238,42 @@
                         <div class="download-guide-sample">
                             <a href="/api/sample-template?format=xlsx" class="btn-sample-download" download>
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                                <span>Tayyor Excel namunasini yuklab olish (.xlsx)</span>
+                                <span>Download Excel template (.xlsx)</span>
                             </a>
                         </div>
                     </div>
 
-                    <!-- CSV Tab Content -->
                     <div class="guide-tab-pane" id="pane-csv" style="display: none;">
-                        <p class="guide-info-text">CSV faylda vergul (yoki nuqta-vergul) bilan ajratilgan ustunlar:</p>
+                        <p class="guide-info-text">Use commas to separate the CSV columns.</p>
                         <pre class="code-example">Question,Option A,Option B,Option C,Option D,Correct Option,Points
-"O'zbekiston poytaxti qaysi shahar?","Toshkent","Samarqand","Buxoro","Xiva","A",1
-"Python-da funksiya qaysi so'z bilan ochiladi?","def","func","function","fn","A",2</pre>
+"Which language powers modern web front-end development?","JavaScript","Python","C++","Java","A",1
+"What does HTTP stand for?","HyperText Transfer Protocol","High Transmission Text Process","Hyperlink Traffic Test Program","Host Token Tracking Protocol","A",1</pre>
                         <div class="download-guide-sample">
                             <a href="/api/sample-template?format=csv" class="btn-sample-download" download>
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                                <span>Tayyor CSV namunasini yuklab olish (.csv)</span>
+                                <span>Download CSV template (.csv)</span>
                             </a>
                         </div>
                     </div>
 
-                    <!-- JSON Tab Content -->
                     <div class="guide-tab-pane" id="pane-json" style="display: none;">
-                        <p class="guide-info-text">JSON formati massiv (array) ko'rinishida bo'ladi:</p>
+                        <p class="guide-info-text">Provide questions as a JSON array.</p>
                         <pre class="code-example">[
   {
-    "text": "O'zbekiston poytaxti qaysi shahar?",
+    "text": "Which language powers modern web front-end development?",
     "points": 1,
     "options": [
-      { "text": "Toshkent", "is_correct": true },
-      { "text": "Samarqand", "is_correct": false },
-      { "text": "Buxoro", "is_correct": false },
-      { "text": "Xiva", "is_correct": false }
+      { "text": "JavaScript", "is_correct": true },
+      { "text": "Python", "is_correct": false },
+      { "text": "C++", "is_correct": false },
+      { "text": "Java", "is_correct": false }
     ]
   }
 ]</pre>
                         <div class="download-guide-sample">
                             <a href="/api/sample-template?format=json" class="btn-sample-download" download>
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                                <span>Tayyor JSON namunasini yuklab olish (.json)</span>
+                                <span>Download JSON template (.json)</span>
                             </a>
                         </div>
                     </div>
@@ -294,10 +281,10 @@
             </div>
 
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline" id="cancel-import-btn">Bekor qilish</button>
+                <button type="button" class="btn btn-outline" id="cancel-import-btn">Cancel</button>
                 <button type="button" class="btn btn-primary" id="confirm-import-btn" disabled>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-                    <span>Savollarni Yuklash</span>
+                    <span>Import questions</span>
                 </button>
             </div>
         </div>

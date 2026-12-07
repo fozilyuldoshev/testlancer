@@ -1,6 +1,7 @@
 import uuid
 import io
 import csv
+import json as standard_json
 import time
 import zipfile
 import xml.etree.ElementTree as ET
@@ -20,6 +21,62 @@ class TestService:
         except (ValueError, TypeError):
             return False
 
+    @staticmethod
+    def _decode_answers(raw_answers: Any) -> dict:
+        if isinstance(raw_answers, str):
+            answers = json.loads(raw_answers)
+            return answers if isinstance(answers, dict) else {}
+        return raw_answers if isinstance(raw_answers, dict) else {}
+
+    def _count_correct_answers(self, raw_answers: Any, questions: list) -> int:
+        answers = self._decode_answers(raw_answers)
+        correct_count = 0
+        for question in questions:
+            selected = answers.get(str(question["id"]))
+            if selected is None:
+                selected = answers.get(question.get("uuid"))
+            try:
+                selected = int(selected) if selected is not None else None
+            except (ValueError, TypeError):
+                selected = None
+            correct_id = next(
+                (option.get("id") for option in question.get("options", []) if option.get("is_correct")),
+                None,
+            )
+            if selected is not None and selected == correct_id:
+                correct_count += 1
+        return correct_count
+
+    def _submission_payload(self, submission: Any, questions: list, passing_score: int) -> dict:
+        correct_count = self._count_correct_answers(submission.get("answers"), questions)
+
+        time_spent = int(submission["time_spent"])
+        return {
+            "submission_id": submission["id"],
+            "submission_uuid": submission["uuid"],
+            "score": submission["score"],
+            "total_points": submission["total_points"],
+            "percentage": submission["percentage"],
+            "correct_count": correct_count,
+            "incorrect_count": len(questions) - correct_count,
+            "total_questions": len(questions),
+            "time_spent": time_spent,
+            "time_spent_str": f"{time_spent // 60:02d}:{time_spent % 60:02d}",
+        }
+
+    async def _populate_submission_question_counts(self, submissions: list) -> None:
+        tests = {}
+        for submission in submissions:
+            test_id = submission.get("test_id")
+            if test_id not in tests:
+                tests[test_id] = await self.get_test_details(test_id, include_correct=True)
+            test = tests[test_id]
+            questions = test.get("questions", []) if test else []
+            submission["correct_count"] = self._count_correct_answers(submission.get("answers"), questions)
+            submission["total_questions"] = len(questions)
+            submission.pop("answers", None)
+            submission.pop("test_id", None)
+
     async def get_test_record(self, identifier: Any) -> Optional[dict]:
         try:
             if self._is_int(identifier):
@@ -31,35 +88,6 @@ class TestService:
             log.exception(f"Error getting test record: {identifier}")
             return None
 
-    async def get_teacher_stats(self, teacher_user_id: int) -> dict:
-        try:
-            total_tests = await db.fetchval(
-                "SELECT COUNT(*) FROM tests WHERE user_id = $1", teacher_user_id
-            ) or 0
-            
-            total_submissions = await db.fetchval(
-                """
-                SELECT COUNT(s.id) 
-                FROM submissions s 
-                JOIN tests t ON s.test_id = t.id 
-                WHERE t.user_id = $1
-                """,
-                teacher_user_id
-            ) or 0
-            
-            active_tests = await db.fetchval(
-                "SELECT COUNT(*) FROM tests WHERE user_id = $1 AND status = 'Active'", teacher_user_id
-            ) or 0
-
-            return {
-                "total_tests": int(total_tests),
-                "total_submissions": int(total_submissions),
-                "active_tests": int(active_tests)
-            }
-        except Exception:
-            log.exception("Error getting teacher stats")
-            return {"total_tests": 0, "total_submissions": 0, "active_tests": 0}
-
     async def get_teacher_tests(self, teacher_user_id: int) -> list:
         try:
             rows = await db.fetch(
@@ -68,8 +96,7 @@ class TestService:
                     t.id, t.uuid, t.user_id, t.title, t.subject, t.description, 
                     t.duration, t.passing_score, t.status, t.created_at, t.updated_at,
                     COALESCE(q.q_count, 0) AS questions_count,
-                    COALESCE(s.s_count, 0) AS submissions_count,
-                    ROUND(COALESCE(s.avg_percentage, 0)::numeric, 1) AS avg_score
+                    COALESCE(s.s_count, 0) AS submissions_count
                 FROM tests t
                 LEFT JOIN (
                     SELECT test_id, COUNT(id) AS q_count 
@@ -77,7 +104,7 @@ class TestService:
                     GROUP BY test_id
                 ) q ON q.test_id = t.id
                 LEFT JOIN (
-                    SELECT test_id, COUNT(id) AS s_count, AVG(percentage) AS avg_percentage 
+                    SELECT test_id, COUNT(id) AS s_count
                     FROM submissions 
                     GROUP BY test_id
                 ) s ON s.test_id = t.id
@@ -119,7 +146,6 @@ class TestService:
                 for o in opt_rows:
                     o_dict = {
                         "id": o["id"],
-                        "uuid": o.get("uuid"),
                         "text": o["text"],
                         "order_num": o.get("order_num", 1)
                     }
@@ -133,7 +159,8 @@ class TestService:
             test_data = dict(test)
             test_data["questions"] = questions
             test_data["questions_count"] = len(questions)
-            test_data["created_at_str"] = test_data["created_at"].strftime("%b %d, %Y") if test_data.get("created_at") else ""
+            test_data["created_at_str"] = test_data["created_at"].strftime("%b %d, %Y") if test_data.get(
+                "created_at") else ""
             return test_data
         except Exception:
             log.exception(f"Error getting test details: {identifier}")
@@ -184,7 +211,6 @@ class TestService:
                 q_id = q_row["id"]
                 options = q.get("options", [])
                 for o_idx, opt in enumerate(options):
-                    opt_uuid = uuid.uuid4().hex
                     if isinstance(opt, str):
                         opt_text = opt.strip()
                         opt_correct = (o_idx == 0)
@@ -194,10 +220,10 @@ class TestService:
 
                     await db.execute(
                         """
-                        INSERT INTO options (uuid, question_id, text, is_correct, order_num)
-                        VALUES ($1, $2, $3, $4, $5)
+                        INSERT INTO options (question_id, text, is_correct, order_num)
+                        VALUES ($1, $2, $3, $4)
                         """,
-                        opt_uuid, q_id, opt_text, opt_correct, o_idx + 1
+                        q_id, opt_text, opt_correct, o_idx + 1
                     )
 
             return await self.get_test_details(test_id, include_correct=True)
@@ -259,7 +285,6 @@ class TestService:
                     q_id = q_row["id"]
                     options = q.get("options", [])
                     for o_idx, opt in enumerate(options):
-                        opt_uuid = uuid.uuid4().hex
                         if isinstance(opt, str):
                             opt_text = opt.strip()
                             opt_correct = (o_idx == 0)
@@ -269,10 +294,10 @@ class TestService:
 
                         await db.execute(
                             """
-                            INSERT INTO options (uuid, question_id, text, is_correct, order_num)
-                            VALUES ($1, $2, $3, $4, $5)
+                            INSERT INTO options (question_id, text, is_correct, order_num)
+                            VALUES ($1, $2, $3, $4)
                             """,
-                            opt_uuid, q_id, opt_text, opt_correct, o_idx + 1
+                            q_id, opt_text, opt_correct, o_idx + 1
                         )
 
             return await self.get_test_details(test_id, include_correct=True)
@@ -302,7 +327,8 @@ class TestService:
             log.exception(f"Error deleting test: {identifier}")
             return False
 
-    async def get_test_submissions(self, identifier: Any, teacher_user_id: int) -> list:
+    async def get_test_submissions(self, identifier: Any, teacher_user_id: int, limit: int = 10,
+                                   offset: int = 0) -> list:
         try:
             test = await self.get_test_record(identifier)
             if not test:
@@ -313,50 +339,71 @@ class TestService:
             rows = await db.fetch(
                 """
                 SELECT 
-                    s.id, s.uuid, s.score, s.total_points, s.percentage, s.time_spent, s.passed, s.created_at,
-                    u.name AS student_name, u.email AS student_email, u.avatar AS student_avatar
+                    s.id, s.uuid, s.test_id, s.score, s.total_points, s.percentage, s.time_spent, s.created_at, s.answers,
+                    u.name AS student_name, u.email AS student_email
                 FROM submissions s
                 JOIN users u ON s.user_id = u.id
                 WHERE s.test_id = $1
                 ORDER BY s.created_at DESC
+                LIMIT $2 OFFSET $3
                 """,
-                test["id"]
+                test["id"], limit, offset
             )
             result = []
             for r in rows:
                 item = dict(r)
-                item["created_at_str"] = item["created_at"].strftime("%b %d, %Y %H:%M") if item.get("created_at") else ""
+                item["created_at_str"] = item["created_at"].strftime("%b %d, %Y %H:%M") if item.get(
+                    "created_at") else ""
                 mins = item["time_spent"] // 60
                 secs = item["time_spent"] % 60
                 item["time_spent_str"] = f"{mins}m {secs}s"
                 result.append(item)
+            await self._populate_submission_question_counts(result)
             return result
         except Exception:
             log.exception("Error getting test submissions")
             return []
 
-    async def _cleanup_expired_active_tests(self, student_user_id: int) -> None:
+    async def get_test_submissions_count(self, identifier: Any, teacher_user_id: int) -> int:
+        try:
+            test = await self.get_test_record(identifier)
+            if not test or test["user_id"] != teacher_user_id:
+                return 0
+            count = await db.fetchval("SELECT COUNT(*) FROM submissions WHERE test_id = $1", test["id"])
+            return int(count or 0)
+        except Exception:
+            log.exception("Error counting test submissions")
+            return 0
+
+    async def finalize_expired_active_tests(self, student_user_id: Optional[int] = None) -> None:
         try:
             now_ts = int(time.time())
-            rows = await db.fetch(
-                "SELECT * FROM active_tests WHERE user_id = $1",
-                student_user_id
-            )
+            if student_user_id is None:
+                rows = await db.fetch(
+                    "SELECT * FROM active_tests WHERE end_time <= $1",
+                    now_ts
+                )
+            else:
+                rows = await db.fetch(
+                    "SELECT * FROM active_tests WHERE user_id = $1 AND end_time <= $2",
+                    student_user_id,
+                    now_ts
+                )
             for r in rows:
-                if now_ts >= r["end_time"]:
-                    raw_answers = r.get("answers")
-                    if isinstance(raw_answers, str):
-                        answers = json.loads(raw_answers) or {}
-                    elif isinstance(raw_answers, dict):
-                        answers = raw_answers
-                    else:
-                        answers = {}
-                    duration_secs = int(r["duration"]) * 60
-                    await self.submit_test(r["test_id"], student_user_id, answers, duration_secs)
-                    await db.execute("DELETE FROM active_tests WHERE id = $1", r["id"])
-                    await cache.delete(f"active_test:{student_user_id}:{r['test_id']}")
+                answers = self._decode_answers(r.get("answers"))
+                await self.submit_test(
+                    r["test_id"],
+                    r["user_id"],
+                    answers,
+                    int(r["duration"]) * 60,
+                    expired_only=True,
+                    session_uuid=r["uuid"],
+                )
         except Exception:
-            log.exception("Error cleaning up expired active tests")
+            log.exception("Error finalizing expired active tests")
+
+    async def _cleanup_expired_active_tests(self, student_user_id: int) -> None:
+        await self.finalize_expired_active_tests(student_user_id)
 
     async def get_student_active_tests(self, student_user_id: int) -> list:
         try:
@@ -412,26 +459,25 @@ class TestService:
 
             if row:
                 if now_ts >= row["end_time"]:
-                    raw_answers = row.get("answers")
-                    if isinstance(raw_answers, str):
-                        answers = json.loads(raw_answers) or {}
-                    elif isinstance(raw_answers, dict):
-                        answers = raw_answers
-                    else:
-                        answers = {}
-                    sub = await self.submit_test(test_id, student_user_id, answers, row["duration"] * 60)
-                    await db.execute("DELETE FROM active_tests WHERE id = $1", row["id"])
-                    await cache.delete(f"active_test:{student_user_id}:{test_id}")
-                    return {"expired": True, "result": sub}
+                    answers = self._decode_answers(row.get("answers"))
+                    sub = await self.submit_test(
+                        test_id,
+                        student_user_id,
+                        answers,
+                        row["duration"] * 60,
+                        expired_only=True,
+                        session_uuid=row["uuid"],
+                    )
+                    return {
+                        "expired": True,
+                        "result": sub,
+                        "session_uuid": row["uuid"],
+                        "remaining_seconds": 0,
+                        "answers": answers,
+                    }
                 else:
                     rem = row["end_time"] - now_ts
-                    raw_answers = row.get("answers")
-                    if isinstance(raw_answers, str):
-                        answers = json.loads(raw_answers) or {}
-                    elif isinstance(raw_answers, dict):
-                        answers = raw_answers
-                    else:
-                        answers = {}
+                    answers = self._decode_answers(row.get("answers"))
                     return {
                         "expired": False,
                         "session_id": row["id"],
@@ -454,10 +500,33 @@ class TestService:
                     """
                     INSERT INTO active_tests (uuid, test_id, user_id, start_time, end_time, duration, answers)
                     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)
+                    ON CONFLICT (user_id, test_id) DO UPDATE SET answers = active_tests.answers
                     RETURNING *
                     """,
                     session_uuid, test_id, student_user_id, start_time, end_time, duration, answers_json
                 )
+                session_uuid = ins_row["uuid"]
+                start_time = ins_row["start_time"]
+                end_time = ins_row["end_time"]
+                duration = ins_row["duration"]
+                if now_ts >= end_time:
+                    sub = await self.submit_test(
+                        test_id,
+                        student_user_id,
+                        self._decode_answers(ins_row.get("answers")),
+                        duration * 60,
+                        expired_only=True,
+                        session_uuid=session_uuid,
+                    )
+                    return {
+                        "expired": True,
+                        "result": sub,
+                        "session_uuid": session_uuid,
+                        "remaining_seconds": 0,
+                        "answers": self._decode_answers(ins_row.get("answers")),
+                    }
+
+                answers = self._decode_answers(ins_row.get("answers"))
                 await cache.set(f"active_test:{student_user_id}:{test_id}", {
                     "start_time": start_time,
                     "end_time": end_time,
@@ -467,19 +536,25 @@ class TestService:
 
                 return {
                     "expired": False,
-                    "session_id": ins_row["id"] if ins_row else None,
+                    "session_id": ins_row["id"],
                     "session_uuid": session_uuid,
                     "start_time": start_time,
                     "end_time": end_time,
                     "duration": duration,
-                    "remaining_seconds": duration * 60,
+                    "remaining_seconds": end_time - now_ts,
                     "answers": answers
                 }
         except Exception:
             log.exception(f"Error get_or_create_active_test: {identifier}")
             return {"error": "Failed to initialize test session"}
 
-    async def save_test_progress(self, student_user_id: int, identifier: Any, answers: dict) -> dict:
+    async def save_test_progress(
+            self,
+            student_user_id: int,
+            identifier: Any,
+            answers: dict,
+            session_uuid: Optional[str] = None,
+    ) -> dict:
         try:
             test = await self.get_test_record(identifier)
             if not test:
@@ -488,27 +563,44 @@ class TestService:
             test_id = test["id"]
             now_ts = int(time.time())
 
-            row = await db.fetchrow(
-                "SELECT * FROM active_tests WHERE user_id = $1 AND test_id = $2",
-                student_user_id, test_id
-            )
+            if session_uuid:
+                row = await db.fetchrow(
+                    "SELECT * FROM active_tests WHERE user_id = $1 AND test_id = $2 AND uuid = $3",
+                    student_user_id,
+                    test_id,
+                    session_uuid,
+                )
+            else:
+                row = await db.fetchrow(
+                    "SELECT * FROM active_tests WHERE user_id = $1 AND test_id = $2",
+                    student_user_id,
+                    test_id,
+                )
             if not row:
                 return {"error": "Active test session not found"}
 
             if now_ts >= row["end_time"]:
-                sub = await self.submit_test(test_id, student_user_id, answers, row["duration"] * 60)
-                await db.execute("DELETE FROM active_tests WHERE id = $1", row["id"])
-                await cache.delete(f"active_test:{student_user_id}:{test_id}")
+                sub = await self.submit_test(
+                    test_id,
+                    student_user_id,
+                    self._decode_answers(row.get("answers")),
+                    row["duration"] * 60,
+                    expired_only=True,
+                    session_uuid=row["uuid"],
+                )
                 return {"expired": True, "result": sub}
+
+            if not isinstance(answers, dict):
+                return {"error": "Answers must be an object"}
 
             answers_json = json.dumps(answers) or "{}"
             await db.execute(
                 """
                 UPDATE active_tests 
                 SET answers = $1::jsonb, updated_at = CURRENT_TIMESTAMP
-                WHERE id = $2
+                WHERE id = $2 AND uuid = $3
                 """,
-                answers_json, row["id"]
+                answers_json, row["id"], row["uuid"]
             )
             await cache.set(f"active_test:{student_user_id}:{test_id}", {
                 "start_time": row["start_time"],
@@ -528,7 +620,7 @@ class TestService:
             rows = await db.fetch(
                 """
                 SELECT 
-                    s.id, s.uuid, s.score, s.total_points, s.percentage, s.time_spent, s.passed, s.created_at,
+                    s.id, s.uuid, s.test_id, s.answers, s.score, s.total_points, s.percentage, s.time_spent, s.created_at,
                     t.title AS test_title, t.subject AS test_subject, t.duration AS test_duration,
                     u.name AS teacher_name
                 FROM submissions s
@@ -542,11 +634,13 @@ class TestService:
             result = []
             for r in rows:
                 item = dict(r)
-                item["created_at_str"] = item["created_at"].strftime("%b %d, %Y %H:%M") if item.get("created_at") else ""
+                item["created_at_str"] = item["created_at"].strftime("%b %d, %Y %H:%M") if item.get(
+                    "created_at") else ""
                 mins = item["time_spent"] // 60
                 secs = item["time_spent"] % 60
                 item["time_spent_str"] = f"{mins}m {secs}s"
                 result.append(item)
+            await self._populate_submission_question_counts(result)
             return result
         except Exception:
             log.exception("Error getting student submissions")
@@ -562,11 +656,9 @@ class TestService:
                     t.id, t.uuid, t.title, t.subject, t.description, t.duration, t.passing_score, t.status, t.created_at,
                     u.name AS teacher_name,
                     COALESCE(q.q_count, 0) AS questions_count,
-                    sub.latest_score,
-                    sub.latest_percentage,
-                    sub.latest_passed,
                     sub.attempt_count,
                     act.id AS active_session_id,
+                    act.uuid AS active_session_uuid,
                     act.end_time AS active_end_time
                 FROM tests t
                 JOIN users u ON t.user_id = u.id
@@ -578,16 +670,13 @@ class TestService:
                 LEFT JOIN (
                     SELECT 
                         test_id,
-                        COUNT(id) AS attempt_count,
-                        (ARRAY_AGG(score ORDER BY created_at DESC))[1] AS latest_score,
-                        ROUND((ARRAY_AGG(percentage ORDER BY created_at DESC))[1]::numeric, 1) AS latest_percentage,
-                        (ARRAY_AGG(passed ORDER BY created_at DESC))[1] AS latest_passed
+                        COUNT(id) AS attempt_count
                     FROM submissions
                     WHERE user_id = $1
                     GROUP BY test_id
                 ) sub ON sub.test_id = t.id
                 LEFT JOIN (
-                    SELECT id, test_id, end_time 
+                    SELECT id, uuid, test_id, end_time 
                     FROM active_tests 
                     WHERE user_id = $1 AND end_time > $2
                 ) act ON act.test_id = t.id
@@ -610,7 +699,15 @@ class TestService:
             log.exception("Error getting student tests")
             return []
 
-    async def submit_test(self, identifier: Any, student_user_id: int, answers: dict, time_spent: int) -> Optional[dict]:
+    async def submit_test(
+            self,
+            identifier: Any,
+            student_user_id: int,
+            answers: dict,
+            time_spent: int,
+            expired_only: bool = False,
+            session_uuid: Optional[str] = None,
+    ) -> Optional[dict]:
         try:
             test = await self.get_test_details(identifier, include_correct=True)
             if not test:
@@ -618,82 +715,120 @@ class TestService:
 
             test_id = test["id"]
             questions = test.get("questions", [])
-
             total_points = 0
             earned_points = 0
-            correct_count = 0
-            incorrect_count = 0
+            if not isinstance(answers, dict):
+                answers = {}
 
-            for q in questions:
-                q_id = q["id"]
-                q_uuid = q["uuid"]
-                q_pts = q.get("points", 1)
-                total_points += q_pts
+            if not db.db:
+                return None
 
-                user_selected = answers.get(str(q_id))
-                if user_selected is None:
-                    user_selected = answers.get(q_uuid)
-                if user_selected is None:
-                    user_selected = answers.get(q_id)
+            async with db.db.acquire() as connection:
+                async with connection.transaction():
+                    if session_uuid:
+                        session = await connection.fetchrow(
+                            "SELECT * FROM active_tests WHERE user_id = $1 AND test_id = $2 AND uuid = $3 FOR UPDATE",
+                            student_user_id,
+                            test_id,
+                            session_uuid,
+                        )
+                    else:
+                        session = await connection.fetchrow(
+                            "SELECT * FROM active_tests WHERE user_id = $1 AND test_id = $2 FOR UPDATE",
+                            student_user_id,
+                            test_id,
+                        )
+                    if not session:
+                        if not session_uuid:
+                            return None
+                        existing = await connection.fetchrow(
+                            """
+                            SELECT id, uuid, score, total_points, percentage, time_spent, answers, passed
+                            FROM submissions
+                            WHERE active_session_uuid = $1 AND user_id = $2 AND test_id = $3
+                            """,
+                            session_uuid,
+                            student_user_id,
+                            test_id,
+                        )
+                        return self._submission_payload(existing, questions,
+                                                        test["passing_score"]) if existing else None
 
-                if user_selected is not None:
-                    try:
-                        user_selected = int(user_selected)
-                    except (ValueError, TypeError):
-                        user_selected = str(user_selected)
+                    now_ts = int(time.time())
+                    is_expired = now_ts >= session["end_time"]
+                    if expired_only and not is_expired:
+                        return None
 
-                correct_option_id = None
-                for opt in q.get("options", []):
-                    if opt.get("is_correct"):
-                        correct_option_id = opt.get("id")
-                        break
+                    saved_answers = self._decode_answers(session.get("answers"))
+                    if is_expired:
+                        answers = saved_answers
+                        time_spent = int(session["duration"]) * 60
+                    else:
+                        answers = answers or saved_answers
+                        duration_seconds = int(session["duration"]) * 60
+                        time_spent = duration_seconds - max(0, session["end_time"] - now_ts)
+                        time_spent = max(0, min(time_spent, duration_seconds))
 
-                if correct_option_id is not None and user_selected == correct_option_id:
-                    earned_points += q_pts
-                    correct_count += 1
-                else:
-                    incorrect_count += 1
+                    for question in questions:
+                        question_id = question["id"]
+                        points = question.get("points", 1)
+                        total_points += points
 
-            total_questions = len(questions)
-            percentage = round((earned_points / total_points * 100), 1) if total_points > 0 else 0.0
-            passed = percentage >= test["passing_score"]
+                        selected = answers.get(str(question_id))
+                        if selected is None:
+                            selected = answers.get(question.get("uuid"))
+                        if selected is None:
+                            selected = answers.get(question_id)
+                        try:
+                            selected = int(selected) if selected is not None else None
+                        except (ValueError, TypeError):
+                            selected = None
 
-            sub_uuid = uuid.uuid4().hex
-            answers_json = json.dumps(answers) or "{}"
+                        correct_option_id = next(
+                            (option.get("id") for option in question.get("options", []) if option.get("is_correct")),
+                            None,
+                        )
+                        if selected is not None and selected == correct_option_id:
+                            earned_points += points
 
-            sub_row = await db.fetchrow(
-                """
-                INSERT INTO submissions (uuid, test_id, user_id, score, total_points, percentage, time_spent, answers, passed)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
-                RETURNING *
-                """,
-                sub_uuid, test_id, student_user_id, earned_points, total_points, percentage, time_spent, answers_json, passed
-            )
+                    percentage = round((earned_points / total_points * 100), 1) if total_points > 0 else 0.0
+                    passed = percentage >= test["passing_score"]
+                    sub_uuid = uuid.uuid4().hex
+                    answers_json = json.dumps(answers) or "{}"
+                    sub_row = await connection.fetchrow(
+                        """
+                        INSERT INTO submissions (uuid, test_id, user_id, score, total_points, percentage, time_spent, answers, passed, active_session_uuid)
+                        VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10)
+                        RETURNING id
+                        """,
+                        sub_uuid,
+                        test_id,
+                        student_user_id,
+                        earned_points,
+                        total_points,
+                        percentage,
+                        time_spent,
+                        answers_json,
+                        passed,
+                        session["uuid"],
+                    )
+                    await connection.execute("DELETE FROM active_tests WHERE id = $1", session["id"])
 
-            await db.execute(
-                "DELETE FROM active_tests WHERE user_id = $1 AND test_id = $2",
-                student_user_id, test_id
-            )
             await cache.delete(f"active_test:{student_user_id}:{test_id}")
-
-            mins = time_spent // 60
-            secs = time_spent % 60
-            time_spent_str = f"{mins:02d}:{secs:02d}"
-
-            return {
-                "submission_id": sub_row["id"] if sub_row else None,
-                "submission_uuid": sub_uuid,
-                "score": earned_points,
-                "total_points": total_points,
-                "percentage": percentage,
-                "passing_score": test["passing_score"],
-                "passed": passed,
-                "correct_count": correct_count,
-                "incorrect_count": incorrect_count,
-                "total_questions": total_questions,
-                "time_spent": time_spent,
-                "time_spent_str": time_spent_str
-            }
+            return self._submission_payload(
+                {
+                    "id": sub_row["id"] if sub_row else None,
+                    "uuid": sub_uuid,
+                    "score": earned_points,
+                    "total_points": total_points,
+                    "percentage": percentage,
+                    "passed": passed,
+                    "time_spent": time_spent,
+                    "answers": answers_json,
+                },
+                questions,
+                test["passing_score"],
+            )
         except Exception:
             log.exception(f"Error submitting test: {identifier}")
             return None
@@ -768,7 +903,8 @@ class TestService:
     def parse_imported_questions(self, file_bytes: bytes, filename: str) -> list:
         filename_lower = filename.lower().strip() if filename else ""
 
-        if filename_lower.endswith(".json") or file_bytes.strip().startswith(b"[") or file_bytes.strip().startswith(b"{"):
+        if filename_lower.endswith(".json") or file_bytes.strip().startswith(b"[") or file_bytes.strip().startswith(
+                b"{"):
             try:
                 text = file_bytes.decode("utf-8-sig", errors="replace")
                 data = json.loads(text)
@@ -942,16 +1078,24 @@ class TestService:
                 ]
             }
         ]
-        return json.dumps(sample)
+        return standard_json.dumps(sample, indent=2)
 
     def get_sample_csv(self) -> str:
         rows = [
             ["Question", "Option A", "Option B", "Option C", "Option D", "Correct Option", "Points"],
-            ["Which programming language is known as the backbone of modern web front-end development?", "JavaScript", "Python", "C++", "Java", "A", "1"],
-            ["What does HTTP stand for in computer networking?", "HyperText Transfer Protocol", "High Transmission Text Process", "Hyperlink Traffic Test Program", "Host Token Tracking Protocol", "A", "1"],
-            ["Which SQL keyword is used to retrieve data from a database?", "SELECT", "EXTRACT", "FETCH", "GET", "A", "1"],
+            ["Which programming language is known as the backbone of modern web front-end development?", "JavaScript",
+             "Python", "C++", "Java", "A", "1"],
+            ["What does HTTP stand for in computer networking?", "HyperText Transfer Protocol",
+             "High Transmission Text Process", "Hyperlink Traffic Test Program", "Host Token Tracking Protocol", "A",
+             "1"],
+            ["Which SQL keyword is used to retrieve data from a database?", "SELECT", "EXTRACT", "FETCH", "GET", "A",
+             "1"],
             ["How many bits are in one standard byte?", "8 bits", "4 bits", "16 bits", "32 bits", "A", "1"],
-            ["What is the primary function of a DNS server on the Internet?", "Resolves human-friendly domain names to IP addresses", "Encodes database storage files into compressed archives", "Executes backend Python and PHP scripts on the cloud", "Provides real-time virus protection for client web browsers", "A", "2"]
+            ["What is the primary function of a DNS server on the Internet?",
+             "Resolves human-friendly domain names to IP addresses",
+             "Encodes database storage files into compressed archives",
+             "Executes backend Python and PHP scripts on the cloud",
+             "Provides real-time virus protection for client web browsers", "A", "2"]
         ]
         output = io.StringIO()
         writer = csv.writer(output)
@@ -968,11 +1112,19 @@ class TestService:
 
             rows = [
                 ["Question", "Option A", "Option B", "Option C", "Option D", "Correct Option", "Points"],
-                ["Which programming language is known as the backbone of modern web front-end development?", "JavaScript", "Python", "C++", "Java", "A", 1],
-                ["What does HTTP stand for in computer networking?", "HyperText Transfer Protocol", "High Transmission Text Process", "Hyperlink Traffic Test Program", "Host Token Tracking Protocol", "A", 1],
-                ["Which SQL keyword is used to retrieve data from a database?", "SELECT", "EXTRACT", "FETCH", "GET", "A", 1],
+                ["Which programming language is known as the backbone of modern web front-end development?",
+                 "JavaScript", "Python", "C++", "Java", "A", 1],
+                ["What does HTTP stand for in computer networking?", "HyperText Transfer Protocol",
+                 "High Transmission Text Process", "Hyperlink Traffic Test Program", "Host Token Tracking Protocol",
+                 "A", 1],
+                ["Which SQL keyword is used to retrieve data from a database?", "SELECT", "EXTRACT", "FETCH", "GET",
+                 "A", 1],
                 ["How many bits are in one standard byte?", "8 bits", "4 bits", "16 bits", "32 bits", "A", 1],
-                ["What is the primary function of a DNS server on the Internet?", "Resolves human-friendly domain names to IP addresses", "Encodes database storage files into compressed archives", "Executes backend Python and PHP scripts on the cloud", "Provides real-time virus protection for client web browsers", "A", 2]
+                ["What is the primary function of a DNS server on the Internet?",
+                 "Resolves human-friendly domain names to IP addresses",
+                 "Encodes database storage files into compressed archives",
+                 "Executes backend Python and PHP scripts on the cloud",
+                 "Provides real-time virus protection for client web browsers", "A", 2]
             ]
             for r in rows:
                 ws.append(r)

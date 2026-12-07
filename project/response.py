@@ -1,5 +1,5 @@
 import jinja2
-from typing import Any, Dict, Optional, List
+from typing import Any, Optional
 from starlette.responses import PlainTextResponse, HTMLResponse, RedirectResponse
 from starlette.responses import Response as StarletteResponse
 from project.json import json
@@ -32,7 +32,8 @@ class Response:
         return RedirectResponse(url=url, status_code=status_code)
 
     @staticmethod
-    def file(content: bytes, filename: str, media_type: str = "application/octet-stream", status: int = 200) -> StarletteResponse:
+    def file(content: bytes, filename: str, media_type: str = "application/octet-stream",
+             status: int = 200) -> StarletteResponse:
         headers = {
             "Content-Disposition": f'attachment; filename="{filename}"'
         }

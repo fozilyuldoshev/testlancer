@@ -1,6 +1,7 @@
+import asyncio
 import uvicorn
+from contextlib import asynccontextmanager, suppress
 from typing import Any
-from contextlib import asynccontextmanager
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import Response
@@ -10,6 +11,7 @@ from project.db import db
 from project.log import log
 from project.migrate import migrate
 from project.route import Route
+from app.service.test_service import test_service
 
 
 class HTTP:
@@ -30,14 +32,26 @@ class HTTP:
 
     @asynccontextmanager
     async def lifespan(self, _app: Starlette) -> Any:
+        expiry_task = None
         try:
             await cache.connect()
             await db.connect()
             await migrate.run()
+            expiry_task = asyncio.create_task(self._finalize_expired_tests())
             yield
         finally:
+            if expiry_task:
+                expiry_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await expiry_task
             await db.close()
             await cache.close()
+
+    @staticmethod
+    async def _finalize_expired_tests() -> None:
+        while True:
+            await test_service.finalize_expired_active_tests()
+            await asyncio.sleep(5)
 
     def run(self) -> None:
         try:

@@ -1,7 +1,7 @@
 import time
 import uuid
 import httpx
-from typing import Optional, Any
+from typing import Optional
 from project.config import config
 from project.db import db
 from project.json import json
@@ -77,10 +77,11 @@ class AuthService:
             return existing_role
         return "student"
 
-    async def find_or_create_user(self, email: str, name: Optional[str] = None, avatar: Optional[str] = None) -> Optional[dict]:
+    async def find_or_create_user(self, email: str, name: Optional[str] = None, avatar: Optional[str] = None) -> \
+            Optional[dict]:
         email = email.strip().lower()
         display_name = name.strip() if name and name.strip() else email.split("@")[0].title()
-        avatar_url = avatar or f"https://ui-avatars.com/api/?name={display_name}&background=6366f1&color=fff&bold=true"
+        avatar_url = avatar
 
         for attempt in range(2):
             try:
@@ -88,7 +89,7 @@ class AuthService:
                 if existing:
                     existing_role = existing["role"] if "role" in existing else "student"
                     role = self.determine_role(email, existing_role)
-                    
+
                     row = await db.fetchrow(
                         """
                         UPDATE users 
@@ -122,7 +123,8 @@ class AuthService:
                 err_msg = str(e).lower()
                 if "role" in err_msg or "column" in err_msg:
                     try:
-                        await db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(32) NOT NULL DEFAULT 'student'")
+                        await db.execute(
+                            "ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(32) NOT NULL DEFAULT 'student'")
                     except Exception:
                         pass
                 else:
@@ -174,46 +176,19 @@ class AuthService:
 
         return user_data
 
-    async def get_admin_stats(self) -> dict:
-        try:
-            total_users = await db.fetchval("SELECT COUNT(*) FROM users") or 0
-            total_teachers = await db.fetchval("SELECT COUNT(*) FROM users WHERE role = 'teacher'") or 0
-            total_students = await db.fetchval("SELECT COUNT(*) FROM users WHERE role = 'student'") or 0
-            total_tests = await db.fetchval("SELECT COUNT(*) FROM tests") or 0
-            active_tests = await db.fetchval("SELECT COUNT(*) FROM tests WHERE status = 'Active'") or 0
-            total_submissions = await db.fetchval("SELECT COUNT(*) FROM submissions") or 0
-
-            return {
-                "total_users": int(total_users),
-                "total_teachers": int(total_teachers),
-                "total_students": int(total_students),
-                "total_tests": int(total_tests),
-                "active_tests": int(active_tests),
-                "total_submissions": int(total_submissions),
-            }
-        except Exception:
-            log.exception("Error getting admin stats")
-            return {
-                "total_users": 0, "total_teachers": 0, "total_students": 0,
-                "total_tests": 0, "active_tests": 0, "total_submissions": 0
-            }
-
     async def get_teachers(self) -> list:
         try:
             rows = await db.fetch(
                 """
                 SELECT 
-                    u.id, u.uuid, u.email, u.name, u.avatar, u.role, u.created_at, u.updated_at,
-                    COALESCE(t_data.tests_count, 0) AS tests_count,
-                    COALESCE(t_data.submissions_count, 0) AS submissions_count
+                    u.id, u.uuid, u.email, u.role, u.created_at, u.updated_at,
+                    COALESCE(t_data.tests_count, 0) AS tests_count
                 FROM users u
                 LEFT JOIN (
                     SELECT 
                         t.user_id,
-                        COUNT(DISTINCT t.id) AS tests_count,
-                        COUNT(s.id) AS submissions_count
+                        COUNT(t.id) AS tests_count
                     FROM tests t
-                    LEFT JOIN submissions s ON s.test_id = t.id
                     GROUP BY t.user_id
                 ) t_data ON t_data.user_id = u.id
                 WHERE u.role = 'teacher'
@@ -230,13 +205,10 @@ class AuthService:
             log.exception("Error getting teachers list")
             return []
 
-    async def add_teacher(self, email: str, name: Optional[str] = None) -> Optional[dict]:
+    async def add_teacher(self, email: str) -> Optional[dict]:
         email = email.strip().lower()
         if not email or "@" not in email:
             return None
-
-        display_name = name.strip() if name and name.strip() else email.split("@")[0].title()
-        avatar_url = f"https://ui-avatars.com/api/?name={display_name}&background=6366f1&color=fff&bold=true"
 
         try:
             existing = await db.fetchrow("SELECT * FROM users WHERE LOWER(email) = $1", email)
@@ -244,11 +216,10 @@ class AuthService:
                 row = await db.fetchrow(
                     """
                     UPDATE users 
-                    SET role = 'teacher', name = COALESCE(NULLIF($1, ''), name), updated_at = CURRENT_TIMESTAMP
-                    WHERE id = $2
+                    SET role = 'teacher', updated_at = CURRENT_TIMESTAMP
+                    WHERE id = $1
                     RETURNING *
                     """,
-                    display_name,
                     existing["id"]
                 )
                 return dict(row) if row else dict(existing)
@@ -256,14 +227,12 @@ class AuthService:
                 user_uuid = uuid.uuid4().hex
                 row = await db.fetchrow(
                     """
-                    INSERT INTO users (uuid, email, name, avatar, role)
-                    VALUES ($1, $2, $3, $4, 'teacher')
+                    INSERT INTO users (uuid, email, role)
+                    VALUES ($1, $2, 'teacher')
                     RETURNING *
                     """,
                     user_uuid,
-                    email,
-                    display_name,
-                    avatar_url
+                    email
                 )
                 return dict(row) if row else None
         except Exception:
@@ -288,7 +257,7 @@ class AuthService:
                 SELECT 
                     t.id, t.uuid, t.user_id, t.title, t.subject, t.description, 
                     t.duration, t.passing_score, t.status, t.created_at, t.updated_at,
-                    u.name AS teacher_name, u.email AS teacher_email, u.avatar AS teacher_avatar,
+                    u.name AS teacher_name, u.email AS teacher_email,
                     COALESCE(q.q_count, 0) AS questions_count,
                     COALESCE(s.s_count, 0) AS submissions_count,
                     ROUND(COALESCE(s.avg_percentage, 0)::numeric, 1) AS avg_score
@@ -387,7 +356,8 @@ class AuthService:
             result = []
             for r in rows:
                 item = dict(r)
-                item["created_at_str"] = item["created_at"].strftime("%b %d, %Y %H:%M") if item.get("created_at") else ""
+                item["created_at_str"] = item["created_at"].strftime("%b %d, %Y %H:%M") if item.get(
+                    "created_at") else ""
                 result.append(item)
             return result
         except Exception:

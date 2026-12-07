@@ -16,13 +16,10 @@ class Config:
         self.db_user = os.getenv("DB_USER", "botrender")
         self.db_password = os.getenv("DB_PASSWORD", "")
         self.db_name = os.getenv("DB_NAME", "botrender")
-
         self.google_client_id = os.getenv("GOOGLE_CLIENT_ID", "")
         self.google_client_secret = os.getenv("GOOGLE_CLIENT_SECRET", "")
         self.google_redirect_uri = os.getenv("GOOGLE_REDIRECT_URI", "http://localhost:8000/auth/google/callback")
-
         self.admin_email = (os.getenv("ADMIN_EMAIL") or "").strip().lower()
-
         self.inactivity_timeout = int(os.getenv("INACTIVITY_TIMEOUT_SECONDS", "900"))
         self.inactivity_timeout_seconds = self.inactivity_timeout
 

@@ -17,15 +17,6 @@ class TestController:
         return user
 
     @staticmethod
-    async def teacher_stats(request: Request, response: Response):
-        user = TestController._require_teacher(request)
-        if not user:
-            return response.json({"error": "Unauthorized: Teacher access required"}, status=403)
-
-        stats = await test_service.get_teacher_stats(user["id"])
-        return response.json({"stats": stats})
-
-    @staticmethod
     async def teacher_tests(request: Request, response: Response):
         user = TestController._require_teacher(request)
         if not user:
@@ -109,8 +100,19 @@ class TestController:
         if not test_id:
             return response.json({"error": "Missing test id"}, status=400)
 
-        submissions = await test_service.get_test_submissions(test_id, user["id"])
-        return response.json({"submissions": submissions})
+        try:
+            page = max(1, int(request.query.get("page", 1)))
+        except (TypeError, ValueError):
+            page = 1
+        try:
+            page_size = min(100, max(1, int(request.query.get("page_size", 10))))
+        except (TypeError, ValueError):
+            page_size = 10
+        offset = (page - 1) * page_size
+        submissions = await test_service.get_test_submissions(test_id, user["id"], page_size, offset)
+        total_count = await test_service.get_test_submissions_count(test_id, user["id"])
+        return response.json(
+            {"submissions": submissions, "total_count": total_count, "page": page, "page_size": page_size})
 
     @staticmethod
     async def teacher_import_questions(request: Request, response: Response):
@@ -163,7 +165,9 @@ class TestController:
 
         questions = test_service.parse_imported_questions(file_bytes, filename)
         if not questions:
-            return response.json({"error": "No questions found in the file or file format is invalid. Please use the sample template."}, status=400)
+            return response.json(
+                {"error": "No questions found in the file or file format is invalid. Please use the sample template."},
+                status=400)
 
         return response.json({
             "success": True,
@@ -188,16 +192,6 @@ class TestController:
                 "questions_sample.xlsx",
                 media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             )
-
-    @staticmethod
-    async def student_stats(request: Request, response: Response):
-        user = TestController._require_auth(request)
-        if not user:
-            return response.json({"error": "Authentication required"}, status=401)
-
-        tests = await test_service.get_student_tests(user["id"])
-        submissions = await test_service.get_student_submissions(user["id"])
-        return response.json({"total_tests": len(tests), "total_submissions": len(submissions)})
 
     @staticmethod
     async def student_tests(request: Request, response: Response):
@@ -256,8 +250,9 @@ class TestController:
 
         data = await request.json()
         answers = data.get("answers", {})
+        session_uuid = data.get("session_uuid")
 
-        result = await test_service.save_test_progress(user["id"], test_id, answers)
+        result = await test_service.save_test_progress(user["id"], test_id, answers, session_uuid)
         return response.json(result)
 
     @staticmethod
@@ -273,16 +268,19 @@ class TestController:
         data = await request.json()
         answers = data.get("answers", {})
         time_spent = int(data.get("time_spent", 0))
+        session_uuid = data.get("session_uuid")
 
-        result = await test_service.submit_test(test_id, user["id"], answers, time_spent)
+        result = await test_service.submit_test(
+            test_id,
+            user["id"],
+            answers,
+            time_spent,
+            session_uuid=session_uuid,
+        )
         if not result:
             return response.json({"error": "Failed to evaluate and save test submission"}, status=500)
 
         return response.json({"success": True, "result": result})
-
-    @staticmethod
-    async def leaderboard(request: Request, response: Response):
-        return response.json({"leaderboard": []})
 
 
 test_controller = TestController()

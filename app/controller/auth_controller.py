@@ -2,7 +2,6 @@ import uuid
 from project.config import config
 from project.request import Request
 from project.response import Response
-from project.log import log
 from app.service.auth_service import auth_service
 
 
@@ -10,7 +9,7 @@ class AuthController:
     @staticmethod
     async def google_login(request: Request, response: Response):
         state = uuid.uuid4().hex
-        
+
         if config.google_client_id and config.google_client_id.strip():
             auth_url = auth_service.get_google_auth_url(state)
             redirect = response.redirect(auth_url)
@@ -72,7 +71,7 @@ class AuthController:
         if not user:
             return response.json({"authenticated": False, "user": None}, status=401)
         return response.json({
-            "authenticated": True, 
+            "authenticated": True,
             "user": user,
             "inactivity_timeout": config.inactivity_timeout
         })

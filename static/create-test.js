@@ -6,7 +6,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const questionCountSpan = document.getElementById('question-count');
     const saveBtn = document.getElementById('save-btn');
 
-    // Form inputs
     const testTitleInput = document.getElementById('test-title');
     const testSubjectInput = document.getElementById('test-subject');
     const testDurationInput = document.getElementById('test-duration');
@@ -18,10 +17,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let questions = [];
 
-    // Load existing test data if in edit mode
     async function loadTestForEdit() {
         if (!editTestId) {
-            // Default with 2 starter questions
             addQuestion();
             addQuestion();
             return;
@@ -152,7 +149,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function attachQuestionEventListeners() {
-        // Question text input
         document.querySelectorAll('.question-text-input').forEach(textarea => {
             textarea.addEventListener('input', (e) => {
                 const qIdx = parseInt(e.target.dataset.q);
@@ -160,7 +156,6 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
-        // Question points input
         document.querySelectorAll('.points-input').forEach(input => {
             input.addEventListener('change', (e) => {
                 const qIdx = parseInt(e.target.dataset.q);
@@ -168,7 +163,6 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
-        // Option text input
         document.querySelectorAll('.option-text-input').forEach(input => {
             input.addEventListener('input', (e) => {
                 const qIdx = parseInt(e.target.dataset.q);
@@ -177,7 +171,6 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
-        // Correct option radio
         document.querySelectorAll('.correct-option-radio').forEach(radio => {
             radio.addEventListener('change', (e) => {
                 const qIdx = parseInt(e.target.dataset.q);
@@ -188,7 +181,6 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
-        // Delete question
         document.querySelectorAll('.delete-question-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 const qIdx = parseInt(btn.dataset.q);
@@ -197,7 +189,6 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
-        // Add option
         document.querySelectorAll('.add-option-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 const qIdx = parseInt(btn.dataset.q);
@@ -206,7 +197,6 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
-        // Remove option
         document.querySelectorAll('.remove-option-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 const qIdx = parseInt(btn.dataset.q);
@@ -225,12 +215,10 @@ document.addEventListener('DOMContentLoaded', () => {
         addQuestionBtn.addEventListener('click', addQuestion);
     }
 
-    // Save Test Submission
     if (testForm) {
         testForm.addEventListener('submit', async (e) => {
             e.preventDefault();
 
-            // Validate questions
             if (questions.length === 0) {
                 alert('Please add at least one question to the test.');
                 return;
@@ -340,7 +328,6 @@ document.addEventListener('DOMContentLoaded', () => {
             .replace(/>/g, '&gt;');
     }
 
-    // --- IMPORT QUESTIONS MODAL LOGIC ---
     const openImportModalBtn = document.getElementById('open-import-modal-btn');
     const importModal = document.getElementById('import-questions-modal');
     const closeImportModalBtn = document.getElementById('close-import-modal-btn');
@@ -356,7 +343,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let selectedFile = null;
 
-    // Dropdown toggle
     if (sampleTemplatesBtn && templatesDropdown) {
         sampleTemplatesBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -368,7 +354,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Open/Close Modal
     if (openImportModalBtn) {
         openImportModalBtn.addEventListener('click', () => {
             if (importModal) {
@@ -397,7 +382,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Dropzone interaction
     if (fileDropzone) {
         fileDropzone.addEventListener('click', (e) => {
             if (e.target !== removeFileBtn && !removeFileBtn?.contains(e.target)) {
@@ -445,7 +429,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Guide tabs switching
     document.querySelectorAll('.guide-tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             document.querySelectorAll('.guide-tab-btn').forEach(b => b.classList.remove('active'));
@@ -458,7 +441,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // Confirm Import
     if (confirmImportBtn) {
         confirmImportBtn.addEventListener('click', async () => {
             if (!selectedFile) return;
@@ -466,7 +448,7 @@ document.addEventListener('DOMContentLoaded', () => {
             confirmImportBtn.disabled = true;
             confirmImportBtn.innerHTML = `
                 <svg class="animate-spin" width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#cbd5e1" stroke-width="4"></circle><path d="M4 12a8 8 0 018-8v8H4z" fill="#ffffff"></path></svg>
-                <span>Yuklanmoqda...</span>
+                <span>Importing...</span>
             `;
 
             try {
@@ -480,11 +462,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const data = await res.json();
                 if (!res.ok) {
-                    window.showToast?.(data.error || 'Savollarni import qilishda xatolik yuz berdi', 'error');
+                    window.showToast?.(data.error || 'Unable to import questions.', 'error');
                 } else {
                     const importedQuestions = data.questions || [];
                     if (importedQuestions.length === 0) {
-                        window.showToast?.('Fayldan savollar topilmadi', 'warning');
+                        window.showToast?.('No questions were found in this file.', 'warning');
                         return;
                     }
 
@@ -493,7 +475,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (importMode === 'replace') {
                         questions = importedQuestions;
                     } else {
-                        // If current questions only contains empty starter questions, replace them
                         const isStarterEmpty = questions.length <= 2 && questions.every(q => !q.text.trim() && q.options.every(o => !o.text.trim()));
                         if (isStarterEmpty) {
                             questions = importedQuestions;
@@ -504,21 +485,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     renderQuestions();
                     if (importModal) importModal.style.display = 'none';
-                    window.showToast?.(data.message || `${importedQuestions.length} ta savol muvaffaqiyatli yuklandi!`, 'success');
+                    window.showToast?.(data.message || `${importedQuestions.length} questions imported successfully.`, 'success');
                 }
             } catch (err) {
                 console.error('Import error:', err);
-                window.showToast?.('Faylni yuklashda tizim xatoligi yuz berdi', 'error');
+                window.showToast?.('An error occurred while importing the file.', 'error');
             } finally {
                 confirmImportBtn.disabled = false;
                 confirmImportBtn.innerHTML = `
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-                    <span>Savollarni Yuklash</span>
+                    <span>Import questions</span>
                 `;
             }
         });
     }
 
-    // Init
     loadTestForEdit();
 });

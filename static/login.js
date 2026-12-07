@@ -4,22 +4,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const urlParams = new URLSearchParams(window.location.search);
     const error = urlParams.get('error');
-    const msgParam = urlParams.get('msg');
-
     if (alertBox) {
-        if (msgParam === 'inactive') {
-            alertBox.textContent = 'You have been automatically logged out due to inactivity. Please sign in again.';
-            alertBox.style.display = 'block';
-            alertBox.style.background = '#fffbeb';
-            alertBox.style.borderColor = '#fde68a';
-            alertBox.style.color = '#92400e';
-        } else if (msgParam === 'logged_out') {
-            alertBox.textContent = 'You have successfully signed out.';
-            alertBox.style.display = 'block';
-            alertBox.style.background = '#ecfdf5';
-            alertBox.style.borderColor = '#a7f3d0';
-            alertBox.style.color = '#065f46';
-        } else if (error) {
+        if (error) {
             let msg = 'Authentication error. Please try again.';
             if (error === 'oauth_not_configured') {
                 msg = 'Google OAuth is not configured yet. Please configure GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env.';

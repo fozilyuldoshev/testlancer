@@ -1,7 +1,37 @@
-// Testlancer Global Script: Inactivity Auto-logout & Toast Notifications
-
 (function() {
-    // 1. Toast Notification System
+    window.renderPagination = function(container, currentPage, totalPages, onPageChange) {
+        if (!container) return;
+        container.innerHTML = '';
+        container.hidden = totalPages <= 1;
+        if (container.hidden) return;
+
+        const addButton = (label, page, disabled) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'pagination-button';
+            button.textContent = label;
+            button.disabled = disabled;
+            button.addEventListener('click', () => onPageChange(page));
+            container.appendChild(button);
+        };
+
+        addButton('Previous', currentPage - 1, currentPage <= 1);
+        const pageLabel = document.createElement('span');
+        pageLabel.className = 'pagination-label';
+        pageLabel.textContent = `Page ${currentPage} of ${totalPages}`;
+        container.appendChild(pageLabel);
+        addButton('Next', currentPage + 1, currentPage >= totalPages);
+    };
+
+    window.renderUserAvatar = function(element, user = {}) {
+        if (!element) return;
+        const label = user.name || user.email || 'User';
+        element.textContent = label.split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join('').toUpperCase();
+        const palette = ['#4f46e5', '#0f766e', '#7c3aed', '#c2410c', '#0369a1', '#be185d'];
+        const seed = user.email || label;
+        const colorIndex = Array.from(seed).reduce((sum, character) => sum + character.charCodeAt(0), 0) % palette.length;
+        element.style.backgroundColor = palette[colorIndex];
+    };
     let toastContainer = null;
 
     function getToastContainer() {
@@ -66,8 +96,6 @@
         }, 300);
     }
 
-    // 2. Inactivity Auto-logout System
-    // Only run on dashboard/authenticated pages (not login page)
     const isLoginPage = window.location.pathname === '/login' || window.location.pathname === '/';
     if (!isLoginPage) {
         let inactivityTimeoutSeconds = 900; // Default 15 minutes (900 seconds)
@@ -102,14 +130,14 @@
                             <polyline points="12 6 12 12 14 14"/>
                         </svg>
                     </div>
-                    <h3 class="inactivity-title">Sessiya Faolsizligi</h3>
+                    <h3 class="inactivity-title">Still there?</h3>
                     <p class="inactivity-desc">
-                        Siz ma'lum vaqt davomida hech qanday amal bajarmadingiz. Xavfsizlik maqsadida akkauntdan avtomatik chiqiladi:
+                        You have been inactive. For your security, you will be signed out in:
                     </p>
                     <div class="inactivity-countdown" id="inactivity-countdown-sec">60s</div>
                     <div class="inactivity-actions">
-                        <button type="button" class="btn btn-outline" id="inactivity-logout-now-btn">Chiqish</button>
-                        <button type="button" class="btn btn-primary" id="inactivity-stay-btn">Davom etish</button>
+                        <button type="button" class="btn btn-outline" id="inactivity-logout-now-btn">Sign out</button>
+                        <button type="button" class="btn btn-primary" id="inactivity-stay-btn">Stay signed in</button>
                     </div>
                 </div>
             `;
@@ -158,7 +186,7 @@
             try {
                 await fetch('/logout', { method: 'POST' });
             } catch (_) {}
-            window.location.href = '/login?msg=inactive';
+            window.location.href = '/login';
         }
 
         function checkInactivity() {
@@ -174,11 +202,9 @@
             }
         }
 
-        // Attach user activity event listeners (throttled)
         let throttleTimer = null;
         function handleUserActivity() {
             if (isWarningOpen) {
-                // If warning is open, any activity resets it
                 resetActivity();
                 return;
             }
@@ -194,7 +220,6 @@
             window.addEventListener(evt, handleUserActivity, { passive: true });
         });
 
-        // Fetch user info to confirm session and check timeout
         fetch('/api/me').then(r => r.json()).then(data => {
             if (data && data.user) {
                 if (data.inactivity_timeout) {

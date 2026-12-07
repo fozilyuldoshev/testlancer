@@ -12,15 +12,6 @@ class AdminController:
         return user
 
     @staticmethod
-    async def stats(request: Request, response: Response):
-        user = AdminController._require_admin(request)
-        if not user:
-            return response.json({"error": "Unauthorized: Admin access required"}, status=403)
-
-        stats = await auth_service.get_admin_stats()
-        return response.json({"stats": stats})
-
-    @staticmethod
     async def teachers(request: Request, response: Response):
         user = AdminController._require_admin(request)
         if not user:
@@ -39,12 +30,10 @@ class AdminController:
 
         data = await request.json()
         email = (data.get("email") or "").strip().lower()
-        name = (data.get("name") or "").strip()
-
         if not email or "@" not in email:
             return response.json({"error": "Valid email address is required"}, status=400)
 
-        teacher = await auth_service.add_teacher(email=email, name=name)
+        teacher = await auth_service.add_teacher(email=email)
         if not teacher:
             return response.json({"error": "Failed to add teacher"}, status=500)
 

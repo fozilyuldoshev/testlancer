@@ -1,37 +1,35 @@
 document.addEventListener('DOMContentLoaded', () => {
-    // DOM Elements
     const testsContainer = document.getElementById('tests-list-container');
     const emptyState = document.getElementById('empty-state');
     const searchInput = document.getElementById('search-input');
     const subjectFilter = document.getElementById('subject-filter');
-    const statAvailableTests = document.getElementById('stat-available-tests');
-    const statCompletedTests = document.getElementById('stat-completed-tests');
-    const statAvgScore = document.getElementById('stat-avg-score');
-    const statRank = document.getElementById('stat-rank');
+    const resultsContainer = document.getElementById('results-list-container');
+    const emptyResults = document.getElementById('empty-results');
+    const testsPagination = document.getElementById('tests-pagination');
+    const resultsPagination = document.getElementById('results-pagination');
     const logoutBtn = document.getElementById('logout-btn');
     const userAvatar = document.getElementById('user-avatar');
     const userName = document.getElementById('user-name');
 
-    // Tabs
     const tabTests = document.getElementById('tab-tests');
-    const tabLeaderboard = document.getElementById('tab-leaderboard');
+    const tabResults = document.getElementById('tab-results');
     const testsView = document.getElementById('tests-view-container');
-    const leaderboardView = document.getElementById('leaderboard-view-container');
-    const leaderboardTableBody = document.getElementById('leaderboard-table-body');
-    const emptyLeaderboard = document.getElementById('empty-leaderboard');
+    const resultsView = document.getElementById('results-view-container');
 
     let testsData = [];
-    let leaderboardData = [];
+    let resultsData = [];
+    let testsPage = 1;
+    let resultsPage = 1;
+    const pageSize = 9;
 
-    // Load User info
     async function loadUser() {
         try {
             const resp = await fetch('/api/me');
             if (resp.ok) {
                 const data = await resp.json();
                 if (data.user) {
-                    if (userName) userName.textContent = data.user.name;
-                    if (userAvatar && data.user.avatar) userAvatar.src = data.user.avatar;
+                    if (userName) userName.textContent = data.user.name || 'Student';
+                    window.renderUserAvatar(userAvatar, data.user);
                 }
             }
         } catch (e) {
@@ -39,24 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Load Stats
-    async function loadStats() {
-        try {
-            const resp = await fetch('/api/student/stats');
-            if (resp.ok) {
-                const data = await resp.json();
-                const stats = data.stats || {};
-                if (statAvailableTests) statAvailableTests.textContent = stats.available_tests || 0;
-                if (statCompletedTests) statCompletedTests.textContent = stats.completed_tests || 0;
-                if (statAvgScore) statAvgScore.textContent = `${stats.avg_score || 0}%`;
-                if (statRank) statRank.textContent = stats.rank || '-';
-            }
-        } catch (e) {
-            console.error('Error loading stats:', e);
-        }
-    }
 
-    // Load Tests
     async function loadTests() {
         try {
             const resp = await fetch('/api/student/tests');
@@ -71,7 +52,19 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Populate Subjects Filter
+    async function loadResults() {
+        try {
+            const response = await fetch('/api/student/my-submissions');
+            if (!response.ok) throw new Error('Unable to load your results.');
+            const data = await response.json();
+            resultsData = data.submissions || [];
+            renderResults();
+        } catch (error) {
+            console.error('Error loading results:', error);
+            if (resultsContainer) resultsContainer.innerHTML = '<p class="inline-error">Your results could not be loaded. Please try again.</p>';
+        }
+    }
+
     function populateSubjectFilter() {
         if (!subjectFilter) return;
         const currentVal = subjectFilter.value;
@@ -81,7 +74,6 @@ document.addEventListener('DOMContentLoaded', () => {
             subjects.map(s => `<option value="${escapeAttr(s)}" ${s === currentVal ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('');
     }
 
-    // Render Tests
     function renderTests() {
         const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
         const selectedSubject = subjectFilter ? subjectFilter.value : 'all';
@@ -99,28 +91,35 @@ document.addEventListener('DOMContentLoaded', () => {
         if (filtered.length === 0) {
             if (testsContainer) testsContainer.innerHTML = '';
             if (emptyState) emptyState.style.display = 'block';
+            window.renderPagination(testsPagination, 1, 0, () => {});
             return;
         }
 
         if (emptyState) emptyState.style.display = 'none';
+        const totalPages = Math.ceil(filtered.length / pageSize);
+        testsPage = Math.min(testsPage, totalPages);
+        const visibleTests = filtered.slice((testsPage - 1) * pageSize, testsPage * pageSize);
         if (testsContainer) {
-            testsContainer.innerHTML = filtered.map(test => createTestCardHTML(test)).join('');
+            testsContainer.innerHTML = visibleTests.map(test => createTestCardHTML(test)).join('');
         }
+        window.renderPagination(testsPagination, testsPage, totalPages, page => {
+            testsPage = page;
+            renderTests();
+        });
     }
 
     function createTestCardHTML(test) {
         const hasTaken = Boolean(test.has_taken);
-        const lastPercentage = test.latest_percentage || 0;
-        const passed = Boolean(test.latest_passed);
+        const attemptCount = Number(test.attempt_count || 0);
 
         return `
             <div class="test-card" data-id="${test.id}">
                 <div class="test-card-header">
                     <span class="test-subject">${escapeHtml(test.subject || 'General')}</span>
-                    ${hasTaken ? `
-                        <span class="badge ${passed ? 'badge-success' : 'badge-danger'}">
-                            ${passed ? 'Passed' : 'Failed'} (${lastPercentage}%)
-                        </span>
+                    ${test.is_in_progress ? `
+                        <span class="badge badge-indigo">In progress</span>
+                    ` : hasTaken ? `
+                        <span class="badge badge-neutral">Previously taken</span>
                     ` : `
                         <span class="badge badge-indigo">New</span>
                     `}
@@ -139,103 +138,112 @@ document.addEventListener('DOMContentLoaded', () => {
                         <span>${test.questions_count || 0} Questions</span>
                     </div>
                     <div class="meta-item">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Pass: ${test.passing_score || 70}%</span>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                        <span>${attemptCount} ${attemptCount === 1 ? 'attempt' : 'attempts'}</span>
                     </div>
                 </div>
 
                 <div class="test-card-footer">
                     <span class="teacher-info">By ${escapeHtml(test.teacher_name || 'Teacher')}</span>
-                    <a href="/take-test?id=${test.id}" class="btn ${hasTaken ? 'btn-outline' : 'btn-primary'} btn-sm">
-                        <span>${hasTaken ? 'Retake Test' : 'Take Test'}</span>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-                    </a>
+                    <div class="test-card-actions">
+                        <a href="/take-test?id=${test.id}" class="btn ${test.is_in_progress ? 'btn-primary' : hasTaken ? 'btn-outline' : 'btn-primary'} btn-sm">
+                            <span>${test.is_in_progress ? 'Resume test' : hasTaken ? 'Retake test' : 'Take test'}</span>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                        </a>
+                        ${test.is_in_progress ? `<button type="button" class="btn btn-outline btn-sm finish-attempt-btn" data-test-id="${test.id}" data-session-uuid="${escapeAttr(test.active_session_uuid || '')}" data-title="${escapeAttr(test.title || 'this test')}">Finish now</button>` : ''}
+                    </div>
                 </div>
             </div>
         `;
     }
 
-    // Load Leaderboard
-    async function loadLeaderboard() {
-        if (!leaderboardTableBody) return;
-        leaderboardTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 24px;">Loading leaderboard rankings...</td></tr>';
-        
-        try {
-            const resp = await fetch('/api/leaderboard');
-            if (resp.ok) {
-                const data = await resp.json();
-                leaderboardData = data.leaderboard || [];
-                renderLeaderboard();
-            }
-        } catch (e) {
-            console.error('Error loading leaderboard:', e);
-            leaderboardTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: red;">Failed to load leaderboard.</td></tr>';
-        }
-    }
-
-    function renderLeaderboard() {
-        if (!leaderboardTableBody) return;
-
-        if (leaderboardData.length === 0) {
-            leaderboardTableBody.innerHTML = '';
-            if (emptyLeaderboard) emptyLeaderboard.style.display = 'block';
+    function renderResults() {
+        if (!resultsContainer) return;
+        if (resultsData.length === 0) {
+            resultsContainer.innerHTML = '';
+            if (emptyResults) emptyResults.style.display = 'block';
+            window.renderPagination(resultsPagination, 1, 0, () => {});
             return;
         }
 
-        if (emptyLeaderboard) emptyLeaderboard.style.display = 'none';
-
-        leaderboardTableBody.innerHTML = leaderboardData.map(entry => {
-            let rankBadge = `#${entry.rank}`;
-            if (entry.rank === 1) rankBadge = '🥇 #1';
-            else if (entry.rank === 2) rankBadge = '🥈 #2';
-            else if (entry.rank === 3) rankBadge = '🥉 #3';
-
-            return `
-                <tr class="${entry.rank <= 3 ? 'top-rank-row' : ''}">
-                    <td>
-                        <span class="rank-badge rank-${entry.rank}">${rankBadge}</span>
-                    </td>
-                    <td>
-                        <div class="table-student-info">
-                            <img src="${entry.avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + entry.email}" class="table-avatar" alt="Avatar">
-                            <div>
-                                <div class="table-name">${escapeHtml(entry.name || 'Student')}</div>
-                                <div class="table-email">${escapeHtml(entry.email || '')}</div>
-                            </div>
-                        </div>
-                    </td>
-                    <td><strong>${entry.tests_completed || 0}</strong></td>
-                    <td><strong class="points-text">${entry.total_points || 0} pts</strong></td>
-                    <td>${entry.avg_percentage || 0}%</td>
-                    <td><span class="badge badge-success">${entry.best_percentage || 0}%</span></td>
-                </tr>
-            `;
-        }).join('');
+        if (emptyResults) emptyResults.style.display = 'none';
+        const totalPages = Math.ceil(resultsData.length / pageSize);
+        resultsPage = Math.min(resultsPage, totalPages);
+        const visibleResults = resultsData.slice((resultsPage - 1) * pageSize, resultsPage * pageSize);
+        resultsContainer.innerHTML = visibleResults.map(result => `
+            <article class="result-card">
+                <div class="result-card-heading">
+                    <div>
+                        <span class="result-subject">${escapeHtml(result.test_subject || 'General')}</span>
+                        <h3>${escapeHtml(result.test_title || 'Test')}</h3>
+                    </div>
+                </div>
+                <div class="result-card-details">
+                    <span><strong>${result.correct_count || 0} / ${result.total_questions || 0}</strong> correct</span>
+                    <span><strong>${Number(result.percentage || 0)}%</strong> score</span>
+                    <span>${result.score || 0} / ${result.total_points || 0} points</span>
+                    <span>${escapeHtml(result.time_spent_str || '0m 0s')}</span>
+                </div>
+                <div class="result-card-footer">
+                    <span>By ${escapeHtml(result.teacher_name || 'Teacher')}</span>
+                    <time>${escapeHtml(result.created_at_str || '')}</time>
+                </div>
+            </article>
+        `).join('');
+        window.renderPagination(resultsPagination, resultsPage, totalPages, page => {
+            resultsPage = page;
+            renderResults();
+        });
     }
 
-    // Tab Switch Events
-    if (tabTests && tabLeaderboard) {
+    if (tabTests && tabResults) {
         tabTests.addEventListener('click', () => {
             tabTests.classList.add('active');
-            tabLeaderboard.classList.remove('active');
+            tabResults.classList.remove('active');
             if (testsView) testsView.style.display = 'block';
-            if (leaderboardView) leaderboardView.style.display = 'none';
+            if (resultsView) resultsView.style.display = 'none';
         });
 
-        tabLeaderboard.addEventListener('click', () => {
-            tabLeaderboard.classList.add('active');
+        tabResults.addEventListener('click', () => {
+            tabResults.classList.add('active');
             tabTests.classList.remove('active');
             if (testsView) testsView.style.display = 'none';
-            if (leaderboardView) leaderboardView.style.display = 'block';
-            loadLeaderboard();
+            if (resultsView) resultsView.style.display = 'block';
+            loadResults();
         });
     }
 
-    // Filters
-    if (searchInput) searchInput.addEventListener('input', renderTests);
-    if (subjectFilter) subjectFilter.addEventListener('change', renderTests);
+    if (testsContainer) {
+        testsContainer.addEventListener('click', async event => {
+            const button = event.target.closest('.finish-attempt-btn');
+            if (!button) return;
+            const testId = button.dataset.testId;
+            if (!confirm(`Finish "${button.dataset.title}" now? Unanswered questions will be marked incorrect.`)) return;
 
-    // Logout
+            button.disabled = true;
+            try {
+                const response = await fetch(`/api/student/tests/${testId}/submit`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify({ answers: {}, time_spent: 0, session_uuid: button.dataset.sessionUuid }),
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'Unable to finish this test.');
+                testsPage = 1;
+                resultsPage = 1;
+                await Promise.all([loadTests(), loadResults()]);
+                if (window.showToast) window.showToast('Test submitted. Your result has been saved.', 'success');
+            } catch (error) {
+                button.disabled = false;
+                if (window.showToast) window.showToast(error.message, 'error');
+                else alert(error.message);
+            }
+        });
+    }
+
+    if (searchInput) searchInput.addEventListener('input', () => { testsPage = 1; renderTests(); });
+    if (subjectFilter) subjectFilter.addEventListener('change', () => { testsPage = 1; renderTests(); });
+
     if (logoutBtn) {
         logoutBtn.addEventListener('click', () => {
             window.location.href = '/logout';
@@ -262,8 +270,8 @@ document.addEventListener('DOMContentLoaded', () => {
             .replace(/>/g, '&gt;');
     }
 
-    // Init
+
     loadUser();
-    loadStats();
     loadTests();
+    loadResults();
 });

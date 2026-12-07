@@ -1,5 +1,4 @@
 document.addEventListener('DOMContentLoaded', () => {
-    // DOM Elements
     const testTitleEl = document.getElementById('test-title');
     const testSubjectEl = document.getElementById('test-subject');
     const timeRemainingEl = document.getElementById('time-remaining');
@@ -16,7 +15,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const nextBtn = document.getElementById('next-question-btn');
     const finishBtn = document.getElementById('finish-test-btn');
 
-    // Result Modal Elements
     const resultModal = document.getElementById('result-modal');
     const resultTitle = document.getElementById('result-title');
     const resultSubtitle = document.getElementById('result-subtitle');
@@ -33,13 +31,16 @@ document.addEventListener('DOMContentLoaded', () => {
     let testData = null;
     let questions = [];
     let currentIndex = 0;
-    let userAnswers = {}; // { question_id: option_id }
+    let userAnswers = {};
     let timerInterval = null;
+    let saveProgressTimeout = null;
     let secondsRemaining = 0;
     let totalSeconds = 0;
+    let deadlineTimestamp = 0;
+    let sessionUuid = '';
     let isSubmitted = false;
+    let submitRetryTimeout = null;
 
-    // Fetch Test Data
     async function loadTest() {
         if (!testId) {
             alert('No test selected.');
@@ -52,6 +53,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (resp.ok) {
                 const data = await resp.json();
                 testData = data.test;
+                const session = data.session || {};
+                sessionUuid = session.session_uuid || '';
                 if (!testData || !testData.questions || testData.questions.length === 0) {
                     alert('This test has no questions yet.');
                     window.location.href = '/student';
@@ -64,7 +67,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const durationMins = parseInt(testData.duration) || 30;
                 totalSeconds = durationMins * 60;
-                secondsRemaining = totalSeconds;
+                secondsRemaining = Math.max(0, Number(session.remaining_seconds ?? (session.expired ? 0 : totalSeconds)));
+                userAnswers = session.answers && typeof session.answers === 'object' ? session.answers : {};
+
+                if (session.expired && session.result) {
+                    isSubmitted = true;
+                    renderPalette();
+                    displayQuestion(0);
+                    showResultsModal(session.result);
+                    return;
+                }
 
                 startTimer();
                 renderPalette();
@@ -80,19 +92,18 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Timer
     function startTimer() {
+        deadlineTimestamp = Date.now() + secondsRemaining * 1000;
         updateTimerDisplay();
         timerInterval = setInterval(() => {
-            secondsRemaining--;
+            secondsRemaining = Math.max(0, Math.ceil((deadlineTimestamp - Date.now()) / 1000));
             updateTimerDisplay();
 
             if (secondsRemaining <= 0) {
                 clearInterval(timerInterval);
-                alert('Time is up! Submitting your test automatically.');
                 submitTest();
             }
-        }, 1000);
+        }, 500);
     }
 
     function updateTimerDisplay() {
@@ -101,14 +112,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const secs = Math.max(0, secondsRemaining) % 60;
         timeRemainingEl.textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
         
-        // Low time warning (< 2 mins)
         const timerBox = document.getElementById('timer-box');
         if (timerBox && secondsRemaining <= 120) {
             timerBox.classList.add('timer-warning');
         }
     }
 
-    // Question Palette
     function renderPalette() {
         if (!paletteContainer) return;
 
@@ -134,7 +143,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Display Active Question
     function displayQuestion(index) {
         if (index < 0 || index >= questions.length) return;
         currentIndex = index;
@@ -149,7 +157,6 @@ document.addEventListener('DOMContentLoaded', () => {
             questionStatusTag.className = `question-status-tag ${isAnswered ? 'tag-answered' : 'tag-unanswered'}`;
         }
 
-        // Render Options
         if (answersListEl) {
             answersListEl.innerHTML = (q.options || []).map((opt, optIdx) => {
                 const optLetter = String.fromCharCode(65 + optIdx);
@@ -169,7 +176,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     const optId = parseInt(label.dataset.optionId);
                     userAnswers[q.id] = optId;
                     
-                    // Update UI state
                     answersListEl.querySelectorAll('.answer-option').forEach(l => l.classList.remove('selected'));
                     label.classList.add('selected');
 
@@ -178,12 +184,13 @@ document.addEventListener('DOMContentLoaded', () => {
                         questionStatusTag.className = 'question-status-tag tag-answered';
                     }
 
+                    clearTimeout(saveProgressTimeout);
+                    saveProgressTimeout = setTimeout(() => persistAnswers(), 150);
                     renderPalette();
                 });
             });
         }
 
-        // Nav Buttons
         if (prevBtn) prevBtn.disabled = (currentIndex === 0);
         
         if (currentIndex === questions.length - 1) {
@@ -197,7 +204,6 @@ document.addEventListener('DOMContentLoaded', () => {
         renderPalette();
     }
 
-    // Nav Events
     if (prevBtn) {
         prevBtn.addEventListener('click', () => {
             if (currentIndex > 0) displayQuestion(currentIndex - 1);
@@ -210,15 +216,16 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Submit Action
     async function submitTest() {
         if (isSubmitted) return;
         isSubmitted = true;
+        clearTimeout(submitRetryTimeout);
+        submitRetryTimeout = null;
         clearInterval(timerInterval);
 
         const timeSpent = Math.max(0, totalSeconds - secondsRemaining);
+        const isAutoSubmit = secondsRemaining <= 0;
 
-        // Disable buttons
         if (submitHeaderBtn) submitHeaderBtn.disabled = true;
         if (finishBtn) finishBtn.disabled = true;
 
@@ -231,7 +238,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 },
                 body: JSON.stringify({
                     answers: userAnswers,
-                    time_spent: timeSpent
+                    time_spent: timeSpent,
+                    session_uuid: sessionUuid,
                 })
             });
 
@@ -241,38 +249,55 @@ document.addEventListener('DOMContentLoaded', () => {
                 showResultsModal(result);
             } else {
                 const errData = await resp.json();
-                alert(errData.error || 'Failed to submit test');
+                if (!isAutoSubmit) alert(errData.error || 'Failed to submit test');
                 isSubmitted = false;
+                if (submitHeaderBtn) submitHeaderBtn.disabled = false;
+                if (finishBtn) finishBtn.disabled = false;
+                if (isAutoSubmit) submitRetryTimeout = setTimeout(submitTest, 3000);
             }
         } catch (err) {
             console.error('Submit error:', err);
-            alert('A network error occurred while submitting your test.');
+            if (!isAutoSubmit) alert('A network error occurred while submitting your test.');
             isSubmitted = false;
+            if (submitHeaderBtn) submitHeaderBtn.disabled = false;
+            if (finishBtn) finishBtn.disabled = false;
+            if (isAutoSubmit) submitRetryTimeout = setTimeout(submitTest, 3000);
         }
     }
 
+    function persistAnswers(useBeacon = false) {
+        if (!testId || isSubmitted) return;
+        const body = JSON.stringify({ answers: userAnswers, session_uuid: sessionUuid });
+        if (useBeacon && navigator.sendBeacon) {
+            navigator.sendBeacon(
+                `/api/student/tests/${testId}/progress`,
+                new Blob([body], { type: 'application/json' })
+            );
+            return;
+        }
+        fetch(`/api/student/tests/${testId}/progress`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body,
+            keepalive: useBeacon,
+        }).catch(() => {});
+    }
+
     function showResultsModal(result) {
-        const passed = Boolean(result.passed);
         const percentage = result.percentage || 0;
+        const correctCount = result.correct_count || 0;
+        const totalQuestions = result.total_questions || 0;
 
         if (scorePercentageEl) scorePercentageEl.textContent = `${percentage}%`;
         if (scoreFractionEl) scoreFractionEl.textContent = `${result.score || 0} / ${result.total_points || 0} points`;
-        if (correctCountEl) correctCountEl.textContent = result.correct_count || 0;
+        if (correctCountEl) correctCountEl.textContent = correctCount;
         if (incorrectCountEl) incorrectCountEl.textContent = result.incorrect_count || 0;
         if (timeSpentEl) timeSpentEl.textContent = result.time_spent_str || `${result.time_spent || 0}s`;
 
-        if (resultTitle) {
-            resultTitle.textContent = passed ? 'Congratulations! Test Passed 🎉' : 'Test Completed';
-        }
-        if (resultSubtitle) {
-            resultSubtitle.textContent = passed 
-                ? `You reached the passing grade (${result.passing_score}% required).`
-                : `You scored ${percentage}%. The passing threshold was ${result.passing_score}%.`;
-        }
+        if (resultTitle) resultTitle.textContent = 'Test completed';
+        if (resultSubtitle) resultSubtitle.textContent = `Correct answers: ${correctCount} / ${totalQuestions} · Score: ${percentage}%`;
 
-        if (resultBadgeIcon) {
-            resultBadgeIcon.className = `result-badge-icon ${passed ? 'passed' : 'failed'}`;
-        }
+        if (resultBadgeIcon) resultBadgeIcon.className = 'result-badge-icon';
 
         if (resultModal) {
             resultModal.style.display = 'flex';
@@ -312,12 +337,20 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (exitTestBtn) {
-        exitTestBtn.addEventListener('click', (e) => {
-            if (!isSubmitted && !confirm('Are you sure you want to exit? Your test progress will not be saved.')) {
-                e.preventDefault();
+        exitTestBtn.addEventListener('click', () => {
+            if (!isSubmitted) {
+                clearTimeout(saveProgressTimeout);
+                persistAnswers(true);
             }
         });
     }
+
+    window.addEventListener('pagehide', () => {
+        if (!isSubmitted) {
+            clearTimeout(saveProgressTimeout);
+            persistAnswers(true);
+        }
+    });
 
     function escapeHtml(text) {
         if (!text) return '';
@@ -329,6 +362,5 @@ document.addEventListener('DOMContentLoaded', () => {
             .replace(/'/g, '&#039;');
     }
 
-    // Init
     loadTest();
 });
